@@ -75,6 +75,7 @@ export default class LayerManager extends EventEmitter {
             return;
         }
         this.savedLayer = this.currentLayer;
+        this.trigger("layer-changed", [this.currentLayer, this.savedLayer]);
         this.updateUI();
     }
 
