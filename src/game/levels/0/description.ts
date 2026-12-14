@@ -3,7 +3,7 @@ import { LevelDesc } from '../types';
 export const level0Desc: LevelDesc = {
     platforms: [
         {
-            position: { x: 0, y: -1 },
+            position: { x: -2, y: -1 },
             atlasName: 'testAtlas',
             name: 'Rectangle 1.png',
             color: 'red',
@@ -15,7 +15,7 @@ export const level0Desc: LevelDesc = {
             color: 'red',
         },
         {
-            position: { x: 0, y: -2 },
+            position: { x: 0, y: -1 },
             atlasName: 'testAtlas',
             name: 'Rectangle 2.png',
             color: 'all',

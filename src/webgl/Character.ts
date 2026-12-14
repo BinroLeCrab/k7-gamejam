@@ -48,7 +48,7 @@ export default class Character extends Group {
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
 
         const level = Game.instance!.levelManager.currentLevel;
-        const solids: AABB[] = level ? level.platforms.map((p) => p.getTransform()) : [];
+        const solids: AABB[] = level ? level.getPlatformTransforms() : [];
 
         // --- Axe X ---
         const targetVelocity = this.inputX * this.maxSpeed;

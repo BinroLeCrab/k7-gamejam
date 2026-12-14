@@ -16,6 +16,7 @@ export default class Sprite {
     name: string;
     atlasName: string;
     color: K7Color;
+    visible: boolean = true;
 
     constructor(name: string, atlasName: string, pos: THREE.Vector2Like, color: K7Color) {
         this.atlasName = atlasName;
@@ -32,6 +33,8 @@ export default class Sprite {
         }
         Game.instance?.layerManager.on("layer-changed", this.toggleVisibility);
 
+        this.toggleVisibility(Game.instance?.layerManager.currentLayer ?? null, Game.instance?.layerManager.savedLayer ?? null);
+
     }
 
     toggleVisibility = (currentLayer: number | null, savedLayer: number | null) => {
@@ -39,8 +42,10 @@ export default class Sprite {
         if (currentLayer != null && K7[currentLayer] === this.color
             || savedLayer != null && K7[savedLayer] === this.color) {
             this.mesh.visible = true;
+            this.visible = true;
         } else {
             this.mesh.visible = false;
+            this.visible = false;
         }
 
     }
