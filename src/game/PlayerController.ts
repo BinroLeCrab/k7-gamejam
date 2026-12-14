@@ -1,8 +1,10 @@
 import Character from "./objects/Character";
 import inputManager from "./InputManager";
+import Inventory from "./Inventory";
 
 export default class PlayerController {
     characters: Character[] = [];
+    inventory: Inventory;
 
     private keys = { left: false, right: false, space: false };
     private joystickX = 0;
@@ -10,6 +12,7 @@ export default class PlayerController {
     DEV_respawnCharacter: boolean = true;
 
     constructor() {
+        this.inventory = new Inventory();
         this.setupEventListeners();
     }
 

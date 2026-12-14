@@ -28,6 +28,12 @@ export const level0Desc: LevelDesc = {
             name: 'Rectangle 3.png',
             color: 'red',
         },
+        {
+            position: { x: 3, y: 0.5 },
+            atlasName: 'testAtlas',
+            name: 'Rectangle 3.png',
+            color: 'green',
+        },
     ],
     entry: {
         position: 'left',
