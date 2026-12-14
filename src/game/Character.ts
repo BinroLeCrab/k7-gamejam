@@ -90,7 +90,22 @@ export default class Character extends Group {
             }
             this.velocityY = 0;
         }
+
+      this.updateExitCollision()
     }
+
+    updateExitCollision() {
+      const level = Game.instance.levelManager.currentLevel
+      if (!level) return;
+
+      if (overlaps(this.box, level.getExitDoorTransform())) {
+        this.onExitTouched()
+      }
+    }
+
+  onExitTouched() {
+
+  }
 
     private get box(): AABB {
         return { x: this.position.x, y: this.position.y, w: this.width, h: this.height };

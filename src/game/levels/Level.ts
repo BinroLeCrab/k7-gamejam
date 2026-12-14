@@ -39,10 +39,8 @@ export default class Level {
     }
 
     createDoors() {
-        for (const d of [this.desc.entry, this.desc.exit]) {
-            if (!d) continue;
-            this.doors.push(new Door(d.name, d.atlasName, d.position));
-        }
+        this.exitDoor = new Door(this.desc.exit.name, this.desc.exit.atlasName, this.desc.exit.position);
+        this.entryDoor = new Door(this.desc.entry.name, this.desc.entry.atlasName, this.desc.entry.position)
     }
 
     getPlatformTransforms(): AABB[] {
@@ -51,7 +49,11 @@ export default class Level {
             .map((p) => p.getTransform());
     }
 
-    getOrbes(): Orbe[] {
+    getExitDoorTransform(): AABB {
+        return this.exitDoor.getTransform();
+    }
+
+	getOrbes(): Orbe[] {
         return this.orbes
             .filter((o) => o.visible);
     }
