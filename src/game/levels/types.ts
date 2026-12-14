@@ -1,9 +1,11 @@
 import { Vector2Like } from 'three/webgpu';
+import type { K7Color } from '../../constant/K7';
 
 interface PlatformDesc {
     name: string;
     atlasName: string;
     position: Vector2Like;
+    color: K7Color;
 }
 
 interface DoorDesc {

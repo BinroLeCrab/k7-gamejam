@@ -1,5 +1,7 @@
-export const K7: string[] = [
-    "rouge",
-    "vert",
-    "bleu",
-]
+export const K7 = [
+    "red",
+    "green",
+    "blue",
+] as const;
+
+export type K7Color = (typeof K7)[number] | "all";

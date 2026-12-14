@@ -22,7 +22,7 @@ export default class Character extends Group {
 
     width = 0.5;
     height = 0.5;
-    mesh: THREE.Mesh;
+    declare mesh: THREE.Mesh;
 
     constructor() {
         super();
@@ -45,9 +45,9 @@ export default class Character extends Group {
 
     update() {
         // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
-        const dt = Math.min(Game.instance.time.delta / 1000, 1 / 30);
+        const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
 
-        const level = Game.instance.levelManager.currentLevel;
+        const level = Game.instance!.levelManager.currentLevel;
         const solids: AABB[] = level ? level.platforms.map((p) => p.getTransform()) : [];
 
         // --- Axe X ---
@@ -88,23 +88,7 @@ export default class Character extends Group {
         return { x: this.position.x, y: this.position.y, w: this.width, h: this.height };
     }
 
-    animateCharacter() {}
-
-    updateOverlaps() {
-        const level = Game.instance.levelManager.currentLevel;
-        if (!level) return;
-
-        let transforms: AABB[];
-        level.platforms.forEach((p) => {
-            transforms.push(p.getTransform());
-        });
-        const box = {
-            x: this.mesh.position.x,
-            y: this.mesh.position.y,
-            w: this.width,
-            h: this.height,
-        };
-    }
+    animateCharacter() { }
 
     dispose() {
         Game.instance?.playerController.removeCharacter(this);

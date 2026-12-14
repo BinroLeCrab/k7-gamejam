@@ -18,7 +18,7 @@ export default class Level {
     }
     createPlatforms() {
         this.desc.platforms.forEach((p) => {
-            this.platforms.push(new Sprite(p.name, p.atlasName, p.position));
+            this.platforms.push(new Sprite(p.name, p.atlasName, p.position, p.color));
         });
     }
     getPlatformTransforms() {

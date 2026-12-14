@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import Game from '../Game';
 import { texture, uv, vec2 } from 'three/tsl';
 import { webgl } from '../../../main';
+import { K7 } from '../../constant/K7';
+import type { K7Color } from '../../constant/K7';
 import { AABB } from './types';
 
 export default class Sprite {
@@ -9,19 +11,38 @@ export default class Sprite {
     declare frameSize: { x: number; y: number; w: number; h: number };
     declare texture: THREE.Texture;
     declare mesh: THREE.Mesh;
+    declare private transform: AABB;
 
     name: string;
     atlasName: string;
-    declare private transform: AABB
+    color: K7Color;
 
-    constructor(name: string, atlasName: string, pos: THREE.Vector2Like) {
+    constructor(name: string, atlasName: string, pos: THREE.Vector2Like, color: K7Color) {
         this.atlasName = atlasName;
         this.name = name;
+        this.color = color;
         this.transform = { x: 0, y: 0, w: 0, h: 0 };
         this.createSprite();
         this.mesh.position.set(pos.x, pos.y, 0);
         this.transform.x = pos.x;
         this.transform.y = pos.y
+
+        if (this.color === "all") {
+            return;
+        }
+        Game.instance?.layerManager.on("layer-changed", this.toggleVisibility);
+
+    }
+
+    toggleVisibility = (currentLayer: number | null, savedLayer: number | null) => {
+
+        if (currentLayer != null && K7[currentLayer] === this.color
+            || savedLayer != null && K7[savedLayer] === this.color) {
+            this.mesh.visible = true;
+        } else {
+            this.mesh.visible = false;
+        }
+
     }
 
     getSizes() {
