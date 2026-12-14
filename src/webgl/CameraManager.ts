@@ -4,6 +4,9 @@ import { OrbitControls } from 'three/examples/jsm/Addons.js';
 import { FolderApi, FolderParams, Pane } from 'tweakpane';
 import * as THREE from 'three/webgpu';
 import inputManager from '../game/InputManager';
+import Game from '../game/Game';
+import { lerp } from 'three/src/math/MathUtils.js';
+import gsap from 'gsap';
 
 type CameraManagerOptions = {
     renderer: WebGPURenderer;
@@ -21,7 +24,11 @@ export default class CameraManager {
     controls: OrbitControls;
     debugFolder: FolderApi;
     private readonly viewSize = 10;
-    declare aspect: number
+    declare aspect: number;
+    deadZone = { x: 2, y: 1 };
+    isZoomedOut = false;
+    cameraZoomOut = 0.3;
+    cameraZoomIn = 1;
 
     constructor(options: CameraManagerOptions) {
         this.renderer = options.renderer;
@@ -87,8 +94,12 @@ export default class CameraManager {
 
     setupEventListeners() {
         this.controls.addEventListener('change', this.controlsChangeHandler.bind(this));
-        inputManager.on("change-camera", () => {
-            console.log("Camera changed !");
+        inputManager.on('change-camera', () => {
+            gsap.to(this.camera, {
+                zoom: this.isZoomedOut ? this.cameraZoomIn : this.cameraZoomOut,
+                onUpdate: this.cameraChangedHandler,
+            });
+            this.isZoomedOut = !this.isZoomedOut;
         });
     }
 
@@ -97,19 +108,46 @@ export default class CameraManager {
         sessionStorage.setItem('cameraTarget', JSON.stringify(this.controls.target));
     }
 
+    update() {
+        const char = Game.instance.character;
+        if (!char) return;
+
+        const posChar = { x: char.position.x, y: char.position.y };
+        // if (this.inDeadZone(posChar)) return;
+        let newPos = { x: 0, y: 0 };
+        newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
+        newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
+        this.camera.position.set(newPos.x, newPos.y, 5);
+    }
+
+    inDeadZone(char: THREE.Vector2Like) {
+        const inX =
+            char.x < this.camera.position.x + this.deadZone.x && char.x > this.camera.position.x - this.deadZone.x;
+        const inY =
+            char.x < this.camera.position.y + this.deadZone.y && char.y > this.camera.position.y - this.deadZone.y;
+        console.log(this.camera.position.x + this.deadZone.x);
+        return inX && inY;
+    }
+
+    cameraChangedHandler = () => {
+        this.camera.updateProjectionMatrix();
+    };
+
+
     /**
      * Debug
      */
     createDebugFolder() {
         if (!this.debugger) return;
-
-        const cameraChangedHandler = () => {
-            this.camera.updateProjectionMatrix();
-        };
-
         const cameraFolder = this.debugger.addFolder({ title: 'Camera' });
 
-        cameraFolder.addBinding(this.camera, 'zoom', { min: 1, max: 5 }).on('change', cameraChangedHandler);
+        cameraFolder.addBinding(this.camera, 'zoom', { min: 1, max: 5 }).on('change', this.cameraChangedHandler);
+        cameraFolder
+            .addBinding(this, 'cameraZoomIn', { min: 0, max: 5, step: 0.01 })
+            .on('change', this.cameraChangedHandler);
+        cameraFolder
+            .addBinding(this, 'cameraZoomOut', { min: 0, max: 5, step: 0.01 })
+            .on('change', this.cameraChangedHandler);
         cameraFolder.addButton({ title: 'Reset Camera' }).on('click', () => {
             sessionStorage.removeItem('cameraPosition');
             sessionStorage.removeItem('cameraTarget');

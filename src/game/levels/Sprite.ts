@@ -62,7 +62,7 @@ export default class Sprite {
         this.getSizes();
         this.mesh = new THREE.Mesh(this.createGeometry(), this.createMaterial());
         webgl.scene.add(this.mesh);
-        this.mesh.lookAt(webgl.scene.cameraManager.camera.position);
+        // this.mesh.lookAt(webgl.scene.cameraManager.camera.position);
     }
 
     createGeometry() {
