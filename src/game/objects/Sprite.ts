@@ -96,6 +96,11 @@ export default class Sprite {
         return material;
     }
 
+    updateTransform() {
+        this.transform.x = this.mesh.position.x;
+        this.transform.y = this.mesh.position.y;
+    }
+
     getTransform() {
         return this.transform;
     }

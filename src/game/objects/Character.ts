@@ -4,6 +4,8 @@ import { webgl } from '../../../main';
 import { AABB, overlaps } from '../levels/types';
 import * as THREE from 'three/webgpu';
 import Orbe from './Orbe';
+import MovingPlatform from './MovingPlatform';
+import Sprite from './Sprite';
 import { EventEmitter } from '../../utils/EventEmitter';
 
 export default class Character extends EventEmitter {
@@ -46,17 +48,19 @@ export default class Character extends EventEmitter {
     }
 
     update() {
-      if (!Game.instance.isPlaying) return;
+        if (!Game.instance!.isPlaying) return;
         // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
 
         const level = Game.instance!.levelManager.currentLevel;
-        const solids: AABB[] = level ? level.getPlatformTransforms() : [];
+        // const solids: AABB[] = level ? level.getPlatformTransforms() : [];
+        const solids: (Sprite | MovingPlatform)[] = level ? level.getPlatforms() : [];
         const collectibles: Orbe[] = level ? level.getOrbes() : [];
 
         // --- Collectibles ---
         for (const collectible of collectibles) {
-            if (!overlaps(this.box, collectible.getTransform())) continue;
+            const collectibleTransform = collectible.getTransform();
+            if (!overlaps(this.box, collectibleTransform)) continue;
             collectible.collect();
         }
 
@@ -68,9 +72,10 @@ export default class Character extends EventEmitter {
         this.mesh.position.x += this.velocityX * dt;
 
         for (const solid of solids) {
-            if (!overlaps(this.box, solid)) continue;
-            if (this.velocityX > 0) this.mesh.position.x = solid.x - solid.w / 2 - this.width / 2;
-            else if (this.velocityX < 0) this.mesh.position.x = solid.x + solid.w / 2 + this.width / 2;
+            const solidTransform = solid.getTransform();
+            if (!overlaps(this.box, solidTransform)) continue;
+            if (this.velocityX > 0) this.mesh.position.x = solidTransform.x - solidTransform.w / 2 - this.width / 2;
+            else if (this.velocityX < 0) this.mesh.position.x = solidTransform.x + solidTransform.w / 2 + this.width / 2;
             this.velocityX = 0;
         }
 
@@ -83,33 +88,34 @@ export default class Character extends EventEmitter {
         this.grounded = false;
 
         for (const solid of solids) {
-            if (!overlaps(this.box, solid)) continue;
+            const solidTransform = solid.getTransform();
+            if (!overlaps(this.box, solidTransform)) continue;
             if (this.velocityY < 0) {
-                this.mesh.position.y = solid.y + solid.h / 2 + this.height / 2;
+                this.mesh.position.y = solidTransform.y + solidTransform.h / 2 + this.height / 2;
                 this.grounded = true;
             } else if (this.velocityY > 0) {
-                this.mesh.position.y = solid.y - solid.h / 2 - this.height / 2;
+                this.mesh.position.y = solidTransform.y - solidTransform.h / 2 - this.height / 2;
             }
             this.velocityY = 0;
         }
         this.updateExitCollision()
     }
 
-updateExitCollision() {
-        if (!Game.instance.levelManager.isLevelReady) {
+    updateExitCollision() {
+        if (!Game.instance!.levelManager.isLevelReady) {
             return;
         }
-        const level = Game.instance.levelManager.currentLevel;
+        const level = Game.instance!.levelManager.currentLevel;
         if (!level) return;
 
         if (overlaps(this.box, level.getExitDoorTransform())) {
-        this.onExitTouched()
-      }
+            this.onExitTouched()
+        }
     }
 
-  onExitTouched() {
+    onExitTouched() {
         this.trigger('onExitTouched')
-  }
+    }
 
     private get box(): AABB {
         return { x: this.mesh.position.x, y: this.mesh.position.y, w: this.width, h: this.height };
