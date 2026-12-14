@@ -14,6 +14,19 @@ export default class LayerManager extends EventEmitter {
         this.setupEventListeners();
     }
 
+    updateUI() {
+        const currentColorElement = document.getElementById("current-color");
+        const savedColorElement = document.getElementById("save-color");
+
+        if (currentColorElement) {
+            currentColorElement.textContent = this.currentLayer !== null ? K7[this.currentLayer] : "";
+        }
+
+        if (savedColorElement) {
+            savedColorElement.textContent = this.savedLayer !== null ? K7[this.savedLayer] : "";
+        }
+    }
+
     setupEventListeners() {
         document.addEventListener("keydown", (event) => {
             if (event.key === "ArrowRight") {
@@ -35,6 +48,7 @@ export default class LayerManager extends EventEmitter {
         //     console.log(K7[this.currentLayer]);
         // }
         this.trigger("layer-changed", [this.currentLayer, this.savedLayer]);
+        this.updateUI();
     }
 
     nextLayer() {
@@ -61,23 +75,24 @@ export default class LayerManager extends EventEmitter {
             return;
         }
         this.savedLayer = this.currentLayer;
-        // if (this.savedLayer !== null) {
-        //     console.log(`Current layer saved: ${K7[this.savedLayer]}`);
-        // }
+        this.updateUI();
     }
 
     reset() {
         this.currentLayer = null;
         this.savedLayer = null;
         this.trigger("layer-changed", [this.currentLayer, this.savedLayer]);
+        this.updateUI();
     }
 
     resetCurrentLayer() {
         this.currentLayer = null;
         this.trigger("layer-changed", [this.currentLayer, this.savedLayer]);
+        this.updateUI();
     }
 
     resetSavedLayer() {
         this.savedLayer = null;
+        this.updateUI();
     }
 };
