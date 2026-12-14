@@ -9,6 +9,8 @@ class InputManager extends EventEmitter {
     jumpButton: any;
     saveColorButton: any;
     cameraButton: any;
+    nextColorButton: any;
+    previousColorButton: any;
     jumpButtonPressed: boolean = false;
     previousJoystickPosition: { x: number } = { x: 0 };
 
@@ -26,6 +28,9 @@ class InputManager extends EventEmitter {
         this.saveColorButton = Axis.buttonManager.getButton(AxisController.saveColor, 1);
         this.cameraButton = Axis.buttonManager.getButton(AxisController.camera, 1);
 
+        this.previousColorButton = Axis.buttonManager.getButton("w", 1);
+        this.nextColorButton = Axis.buttonManager.getButton("w", 2);
+
         this.lightsOn();
     }
 
@@ -34,7 +39,8 @@ class InputManager extends EventEmitter {
         Axis.registerKeys(KeyboardController.saveColor, AxisController.saveColor, 1); // Save color
         Axis.registerKeys(KeyboardController.camera, AxisController.camera, 1); // Camera
         // Axis.registerKeys("s", "s", 1); // keyboard key "s" to button "s" from group 1
-        // Axis.registerKeys(" ", "w", 1); // keyboard key Space to button "w" from group 1
+        Axis.registerKeys("ArrowLeft", "w", 1); // keyboard key Space to button "w" from group 1
+        Axis.registerKeys("ArrowRight", "w", 2); // keyboard key Space to button "e" from group 1
     }
 
     setupGamepadInput() {
@@ -78,6 +84,14 @@ class InputManager extends EventEmitter {
 
         this.cameraButton.addEventListener("keydown", () => {
             this.trigger("change-camera");
+        });
+
+        this.nextColorButton.addEventListener("keydown", () => {
+            this.trigger("next-color");
+        });
+
+        this.previousColorButton.addEventListener("keydown", () => {
+            this.trigger("previous-color");
         });
 
         Axis.joystick1.addEventListener("joystick:move", (e: { position: { x: number } }) => {

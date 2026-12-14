@@ -28,13 +28,21 @@ export default class LayerManager extends EventEmitter {
     }
 
     setupEventListeners() {
-        document.addEventListener("keydown", (event) => {
-            if (event.key === "ArrowRight") {
-                this.nextLayer();
-            }
-            else if (event.key === "ArrowLeft") {
-                this.previousLayer();
-            }
+        // document.addEventListener("keydown", (event) => {
+        //     if (event.key === "ArrowRight") {
+        //         this.nextLayer();
+        //     }
+        //     else if (event.key === "ArrowLeft") {
+        //         this.previousLayer();
+        //     }
+        // });
+
+        inputManager.on("next-color", () => {
+            this.nextLayer();
+        });
+
+        inputManager.on("previous-color", () => {
+            this.previousLayer();
         });
 
         inputManager.on("save-color", () => {
