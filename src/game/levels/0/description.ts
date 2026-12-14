@@ -21,6 +21,14 @@ export const level0Desc: LevelDesc = {
             color: 'all',
         },
     ],
+    orbes: [
+        {
+            position: { x: 0, y: 0.5 },
+            atlasName: 'testAtlas',
+            name: 'Rectangle 3.png',
+            color: 'red',
+        },
+    ],
     entry: {
         position: 'left',
         type: 'entry',
