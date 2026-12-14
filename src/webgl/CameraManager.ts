@@ -109,7 +109,7 @@ export default class CameraManager {
     }
 
     update() {
-        const char = Game.instance.character;
+        const char = Game.instance!.character;
         if (!char) return;
 
         const posChar = { x: char.position.x, y: char.position.y };
