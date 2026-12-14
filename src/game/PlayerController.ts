@@ -1,4 +1,4 @@
-import Character from "../webgl/Character";
+import Character from "./objects/Character";
 import inputManager from "./InputManager";
 
 export default class PlayerController {

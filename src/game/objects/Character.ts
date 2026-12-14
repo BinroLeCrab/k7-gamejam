@@ -3,6 +3,7 @@ import Game from "../Game";
 import { webgl } from '../../../main';
 import { AABB, overlaps } from '../levels/types';
 import * as THREE from 'three/webgpu';
+import Orbe from './Orbe';
 
 export default class Character extends Group {
     maxSpeed = 5;
@@ -49,6 +50,13 @@ export default class Character extends Group {
 
         const level = Game.instance!.levelManager.currentLevel;
         const solids: AABB[] = level ? level.getPlatformTransforms() : [];
+        const collectibles: Orbe[] = level ? level.getOrbes() : [];
+
+        // --- Collectibles ---
+        for (const collectible of collectibles) {
+            if (!overlaps(this.box, collectible.getTransform())) continue;
+            collectible.collect();
+        }
 
         // --- Axe X ---
         const targetVelocity = this.inputX * this.maxSpeed;

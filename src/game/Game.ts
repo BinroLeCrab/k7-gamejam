@@ -2,7 +2,7 @@ import AtlasManager from './atlas/AltasManager';
 import LayerManager from "./LayerManager";
 import PlayerController from "./PlayerController";
 import Level from './levels/Level';
-import Character from '../webgl/Character';
+import Character from './objects/Character';
 import { webgl } from '../../main';
 import Time from '../utils/Time';
 import { level0Desc } from './levels/0/description';
@@ -52,7 +52,7 @@ export default class Game {
 
     update() {
         this.playerController.update();
-      this.character.update();
+        this.character.update();
     }
 }
 

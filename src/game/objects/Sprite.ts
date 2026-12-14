@@ -31,7 +31,9 @@ export default class Sprite {
         if (this.color === "all") {
             return;
         }
-        Game.instance?.layerManager.on("layer-changed", this.toggleVisibility);
+        Game.instance?.layerManager.on("layer-changed", (currentLayer: number | null, savedLayer: number | null) => {
+            this.toggleVisibility(currentLayer, savedLayer);
+        });
 
         this.toggleVisibility(Game.instance?.layerManager.currentLayer ?? null, Game.instance?.layerManager.savedLayer ?? null);
 

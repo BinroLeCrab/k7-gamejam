@@ -38,4 +38,9 @@ export default class Level {
             .filter((p) => p.visible)
             .map((p) => p.getTransform());
     }
+
+    getOrbes(): Orbe[] {
+        return this.orbes
+            .filter((o) => o.visible);
+    }
 }
