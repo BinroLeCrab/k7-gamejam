@@ -70,7 +70,7 @@ export default class PlayerController {
             character.inputX = axis;
             character.jumpPressed = this.keys.space;
 
-            if (this.DEV_respawnCharacter && character.position.y < -10) {
+            if (this.DEV_respawnCharacter && character.mesh.position.y < -10) {
                 character.resetPosition();
             }
         }

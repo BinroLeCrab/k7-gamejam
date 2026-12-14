@@ -112,7 +112,7 @@ export default class CameraManager {
         const char = Game.instance!.character;
         if (!char) return;
 
-        const posChar = { x: char.position.x, y: char.position.y };
+        const posChar = { x: char.mesh.position.x, y: char.mesh.position.y };
         // if (this.inDeadZone(posChar)) return;
         let newPos = { x: 0, y: 0 };
         newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);

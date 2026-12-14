@@ -35,7 +35,8 @@ export default class Game {
         this.layerManager = new LayerManager();
         this.playerController = new PlayerController();
         this.levelManager = new LevelManager();
-        this.createCharacter();
+      this.createCharacter();
+      this.levelManager.init();
     }
 
     async createAtlasLoader() {
@@ -47,7 +48,6 @@ export default class Game {
 
     createCharacter() {
         this.character = new Character();
-        webgl.scene.add(this.character);
     }
 
     update() {
