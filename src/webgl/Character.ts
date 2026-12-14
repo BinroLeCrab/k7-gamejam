@@ -88,6 +88,12 @@ export default class Character extends Group {
         return { x: this.position.x, y: this.position.y, w: this.width, h: this.height };
     }
 
+    resetPosition() {
+        this.position.set(0, 0, 0);
+        this.velocityX = 0;
+        this.velocityY = 0;
+    }
+
     animateCharacter() { }
 
     dispose() {

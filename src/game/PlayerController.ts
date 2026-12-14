@@ -7,6 +7,8 @@ export default class PlayerController {
     private keys = { left: false, right: false, space: false };
     private joystickX = 0;
 
+    DEV_respawnCharacter: boolean = true;
+
     constructor() {
         this.setupEventListeners();
     }
@@ -14,7 +16,7 @@ export default class PlayerController {
     setupEventListeners() {
         // À adapter selon ce que ton InputManager envoie (je suppose un nombre entre -1 et 1,
         // avec 0 quand le joystick est relâché)
-      inputManager.on('joystick-move', (x: number) => {
+        inputManager.on('joystick-move', (x: number) => {
             this.joystickX = x;
         });
         inputManager.on('jump', () => {
@@ -64,6 +66,10 @@ export default class PlayerController {
         for (const character of this.characters) {
             character.inputX = axis;
             character.jumpPressed = this.keys.space;
+
+            if (this.DEV_respawnCharacter && character.position.y < -10) {
+                character.resetPosition();
+            }
         }
     }
 }
