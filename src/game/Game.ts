@@ -17,7 +17,7 @@ export default class Game {
     declare atlasManager: AtlasManager;
     declare time: Time
     public ppu = 1000;
-    character: Character;
+    declare character: Character;
 
     constructor() {
         console.log("Game initialized");

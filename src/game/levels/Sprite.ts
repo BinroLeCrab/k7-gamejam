@@ -2,33 +2,60 @@ import * as THREE from 'three/webgpu';
 import Game from '../Game';
 import { texture, uv, vec2 } from 'three/tsl';
 import { webgl } from '../../../main';
+import { K7 } from '../../constant/K7';
+import type { K7Color } from '../../constant/K7';
 import { AABB } from './types';
 
 export default class Sprite {
-    atlasSize: { w: number; h: number };
-    frameSize: { x: number; y: number; w: number; h: number };
-    texture: THREE.Texture;
+    declare atlasSize: { w: number; h: number };
+    declare frameSize: { x: number; y: number; w: number; h: number };
+    declare texture: THREE.Texture;
+    declare mesh: THREE.Mesh;
+    declare private transform: AABB;
+
     name: string;
     atlasName: string;
-    mesh: THREE.Mesh;
-    declare private transform: AABB
+    color: K7Color;
+    visible: boolean = true;
 
-    constructor(name: string, atlasName: string, pos: THREE.Vector2Like) {
+    constructor(name: string, atlasName: string, pos: THREE.Vector2Like, color: K7Color) {
         this.atlasName = atlasName;
         this.name = name;
+        this.color = color;
         this.transform = { x: 0, y: 0, w: 0, h: 0 };
         this.createSprite();
         this.mesh.position.set(pos.x, pos.y, 0);
         this.transform.x = pos.x;
         this.transform.y = pos.y
+
+        if (this.color === "all") {
+            return;
+        }
+        Game.instance?.layerManager.on("layer-changed", this.toggleVisibility);
+
+        this.toggleVisibility(Game.instance?.layerManager.currentLayer ?? null, Game.instance?.layerManager.savedLayer ?? null);
+
+    }
+
+    toggleVisibility = (currentLayer: number | null, savedLayer: number | null) => {
+
+        if (currentLayer != null && K7[currentLayer] === this.color
+            || savedLayer != null && K7[savedLayer] === this.color) {
+            this.mesh.visible = true;
+            this.visible = true;
+        } else {
+            this.mesh.visible = false;
+            this.visible = false;
+        }
+
     }
 
     getSizes() {
-        this.atlasSize = Game.instance.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
-        this.frameSize = Game.instance.atlasManager.getObjectFromAtlas(this.atlasName, this.name).frame;
-        this.transform.w = this.frameSize.w / Game.instance.ppu;
-        this.transform.h = this.frameSize.h / Game.instance.ppu;
-        this.texture = Game.instance.atlasManager.items[this.atlasName].texture;
+        this.atlasSize = Game.instance!.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
+        this.frameSize = Game!.instance!.atlasManager.getObjectFromAtlas(this.atlasName, this.name)!.frame;
+        this.transform.w = this.frameSize.w / Game.instance!.ppu;
+        this.transform.h = this.frameSize.h / Game.instance!.ppu;
+        this.texture = Game.instance!.atlasManager.items[this.atlasName].texture;
     }
 
     createSprite() {
@@ -39,7 +66,7 @@ export default class Sprite {
     }
 
     createGeometry() {
-        return new THREE.PlaneGeometry(this.frameSize.w / Game.instance.ppu, this.frameSize.h / Game.instance.ppu);
+        return new THREE.PlaneGeometry(this.frameSize.w / Game.instance!.ppu, this.frameSize.h / Game.instance!.ppu);
     }
 
     createMaterial() {
