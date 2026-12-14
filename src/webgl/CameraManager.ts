@@ -4,6 +4,8 @@ import { OrbitControls } from 'three/examples/jsm/Addons.js';
 import { FolderApi, FolderParams, Pane } from 'tweakpane';
 import * as THREE from 'three/webgpu';
 import inputManager from '../game/InputManager';
+import Game from '../game/Game';
+import { lerp } from 'three/src/math/MathUtils.js';
 
 type CameraManagerOptions = {
     renderer: WebGPURenderer;
@@ -21,7 +23,8 @@ export default class CameraManager {
     controls: OrbitControls;
     debugFolder: FolderApi;
     private readonly viewSize = 10;
-    declare aspect: number
+    declare aspect: number;
+    deadZone = { x: 2, y: 1 }
 
     constructor(options: CameraManagerOptions) {
         this.renderer = options.renderer;
@@ -95,6 +98,27 @@ export default class CameraManager {
     controlsChangeHandler() {
         sessionStorage.setItem('cameraPosition', JSON.stringify(this.camera.position));
         sessionStorage.setItem('cameraTarget', JSON.stringify(this.controls.target));
+    }
+
+    update() {
+        const char = Game.instance.character;
+        if (!char) return;
+
+        const posChar = { x: char.position.x, y: char.position.y };
+        // if (this.inDeadZone(posChar)) return;
+        let newPos = { x: 0, y: 0 };
+        newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
+        newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
+        this.camera.position.set(newPos.x, newPos.y, 5);
+    }
+
+    inDeadZone(char: THREE.Vector2Like) {
+        const inX =
+            char.x < this.camera.position.x + this.deadZone.x && char.x > this.camera.position.x - this.deadZone.x;
+        const inY =
+            char.x < this.camera.position.y + this.deadZone.y && char.y > this.camera.position.y - this.deadZone.y;
+        console.log(this.camera.position.x + this.deadZone.x);
+        return inX && inY;
     }
 
     /**

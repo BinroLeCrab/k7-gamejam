@@ -83,6 +83,7 @@ export default class WebGLApp {
 
         // this.update();
         this.game.update();
+        this.scene.cameraManager.update();
         this.render();
     }
 
