@@ -5,12 +5,13 @@ import { webgl } from '../../../main';
 import { AABB } from './types';
 
 export default class Sprite {
-    atlasSize: { w: number; h: number };
-    frameSize: { x: number; y: number; w: number; h: number };
-    texture: THREE.Texture;
+    declare atlasSize: { w: number; h: number };
+    declare frameSize: { x: number; y: number; w: number; h: number };
+    declare texture: THREE.Texture;
+    declare mesh: THREE.Mesh;
+
     name: string;
     atlasName: string;
-    mesh: THREE.Mesh;
     declare private transform: AABB
 
     constructor(name: string, atlasName: string, pos: THREE.Vector2Like) {
@@ -24,11 +25,11 @@ export default class Sprite {
     }
 
     getSizes() {
-        this.atlasSize = Game.instance.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
-        this.frameSize = Game.instance.atlasManager.getObjectFromAtlas(this.atlasName, this.name).frame;
-        this.transform.w = this.frameSize.w / Game.instance.ppu;
-        this.transform.h = this.frameSize.h / Game.instance.ppu;
-        this.texture = Game.instance.atlasManager.items[this.atlasName].texture;
+        this.atlasSize = Game.instance!.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
+        this.frameSize = Game!.instance!.atlasManager.getObjectFromAtlas(this.atlasName, this.name)!.frame;
+        this.transform.w = this.frameSize.w / Game.instance!.ppu;
+        this.transform.h = this.frameSize.h / Game.instance!.ppu;
+        this.texture = Game.instance!.atlasManager.items[this.atlasName].texture;
     }
 
     createSprite() {
@@ -39,7 +40,7 @@ export default class Sprite {
     }
 
     createGeometry() {
-        return new THREE.PlaneGeometry(this.frameSize.w / Game.instance.ppu, this.frameSize.h / Game.instance.ppu);
+        return new THREE.PlaneGeometry(this.frameSize.w / Game.instance!.ppu, this.frameSize.h / Game.instance!.ppu);
     }
 
     createMaterial() {
