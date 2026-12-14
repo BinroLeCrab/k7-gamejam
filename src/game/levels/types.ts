@@ -16,3 +16,15 @@ export interface LevelDesc {
     entry: DoorDesc;
     exit: DoorDesc;
 }
+
+export interface AABB {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+export function overlaps(a: AABB, b: AABB): boolean {
+    return Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+}
+

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import Game from '../Game';
 import { texture, uv, vec2 } from 'three/tsl';
 import { webgl } from '../../../main';
+import { AABB } from './types';
 
 export default class Sprite {
     atlasSize: { w: number; h: number };
@@ -10,17 +11,23 @@ export default class Sprite {
     name: string;
     atlasName: string;
     mesh: THREE.Mesh;
+    declare private transform: AABB
 
     constructor(name: string, atlasName: string, pos: THREE.Vector2Like) {
         this.atlasName = atlasName;
         this.name = name;
+        this.transform = { x: 0, y: 0, w: 0, h: 0 };
         this.createSprite();
         this.mesh.position.set(pos.x, pos.y, 0);
+        this.transform.x = pos.x;
+        this.transform.y = pos.y
     }
 
     getSizes() {
         this.atlasSize = Game.instance.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
         this.frameSize = Game.instance.atlasManager.getObjectFromAtlas(this.atlasName, this.name).frame;
+        this.transform.w = this.frameSize.w / Game.instance.ppu;
+        this.transform.h = this.frameSize.h / Game.instance.ppu;
         this.texture = Game.instance.atlasManager.items[this.atlasName].texture;
     }
 
@@ -50,5 +57,9 @@ export default class Sprite {
         material.colorNode = texture(this.texture, atlasUV);
         material.transparent = true;
         return material;
+    }
+
+    getTransform() {
+        return this.transform;
     }
 }

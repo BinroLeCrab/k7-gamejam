@@ -7,7 +7,7 @@ import Sprite from './Sprite';
 
 export default class Level {
     desc: LevelDesc;
-    platforms: Sprite;
+    platforms: Sprite[] = [];
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
@@ -18,7 +18,10 @@ export default class Level {
     }
     createPlatforms() {
         this.desc.platforms.forEach((p) => {
-            const platform = new Sprite(p.name, p.atlasName, p.position);
+            this.platforms.push(new Sprite(p.name, p.atlasName, p.position));
         });
+    }
+    getPlatformTransforms() {
+        this.platforms;
     }
 }

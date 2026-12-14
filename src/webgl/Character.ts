@@ -1,6 +1,8 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MathUtils } from 'three/webgpu';
 import Game from "../game/Game";
 import { webgl } from '../../main';
+import { AABB, overlaps } from '../game/levels/types';
+import * as THREE from 'three/webgpu';
 
 export default class Character extends Group {
     maxSpeed = 5;
@@ -18,6 +20,10 @@ export default class Character extends Group {
     velocityY = 0;
     grounded = false;
 
+    width = 0.5;
+    height = 0.5;
+    mesh: THREE.Mesh;
+
     constructor() {
         super();
         this.initMesh();
@@ -33,25 +39,72 @@ export default class Character extends Group {
     initMesh() {
         const geometry = new BoxGeometry(0.5, 0.5, 0.5);
         const material = new MeshBasicMaterial({ color: 0xffffff });
-        this.add(new Mesh(geometry, material));
+        this.mesh = new Mesh(geometry, material);
+        this.add(this.mesh);
     }
 
     update() {
-        const targetVelocity = (this.inputX * this.maxSpeed) / 1000;
+        // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
+        const dt = Math.min(Game.instance.time.delta / 1000, 1 / 30);
 
-        this.velocityX = MathUtils.damp(this.velocityX, targetVelocity, this.damping / 1000, Game.instance.time.delta);
+        const level = Game.instance.levelManager.currentLevel;
+        const solids: AABB[] = level ? level.platforms.map((p) => p.getTransform()) : [];
 
-        // Reset if value too low
+        // --- Axe X ---
+        const targetVelocity = this.inputX * this.maxSpeed;
+        this.velocityX = MathUtils.damp(this.velocityX, targetVelocity, this.damping, dt);
         if (Math.abs(this.velocityX) < 0.001 && this.inputX === 0) this.velocityX = 0;
 
-        this.position.x += this.velocityX * Game.instance.time.delta;
+        this.position.x += this.velocityX * dt;
 
-        if (this.jumpPressed) this.velocityY = this.jumpSpeed / 1000;
-        this.velocityY -= (this.gravity / 1000000) * Game.instance.time.delta;
-        this.position.y += this.velocityY * Game.instance.time.delta
+        for (const solid of solids) {
+            if (!overlaps(this.box, solid)) continue;
+            if (this.velocityX > 0) this.position.x = solid.x - solid.w / 2 - this.width / 2;
+            else if (this.velocityX < 0) this.position.x = solid.x + solid.w / 2 + this.width / 2;
+            this.velocityX = 0;
+        }
+
+        // --- Axe Y ---
+        // Le saut est testé AVANT de réinitialiser grounded
+        if (this.jumpPressed && this.grounded) this.velocityY = this.jumpSpeed;
+
+        this.velocityY -= this.gravity * dt;
+        this.position.y += this.velocityY * dt;
+        this.grounded = false;
+
+        for (const solid of solids) {
+            if (!overlaps(this.box, solid)) continue;
+            if (this.velocityY < 0) {
+                this.position.y = solid.y + solid.h / 2 + this.height / 2;
+                this.grounded = true;
+            } else if (this.velocityY > 0) {
+                this.position.y = solid.y - solid.h / 2 - this.height / 2;
+            }
+            this.velocityY = 0;
+        }
+    }
+
+    private get box(): AABB {
+        return { x: this.position.x, y: this.position.y, w: this.width, h: this.height };
     }
 
     animateCharacter() {}
+
+    updateOverlaps() {
+        const level = Game.instance.levelManager.currentLevel;
+        if (!level) return;
+
+        let transforms: AABB[];
+        level.platforms.forEach((p) => {
+            transforms.push(p.getTransform());
+        });
+        const box = {
+            x: this.mesh.position.x,
+            y: this.mesh.position.y,
+            w: this.width,
+            h: this.height,
+        };
+    }
 
     dispose() {
         Game.instance?.playerController.removeCharacter(this);

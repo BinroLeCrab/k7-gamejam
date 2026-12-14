@@ -6,15 +6,17 @@ import Character from '../webgl/Character';
 import { webgl } from '../../main';
 import Time from '../utils/Time';
 import { level0Desc } from './levels/0/description';
+import { LevelManager } from './levels/LevelManager';
 
 export default class Game {
 
     static instance: Game | null = null;
     declare layerManager: LayerManager;
     declare playerController: PlayerController;
+    declare levelManager: LevelManager;
     declare atlasManager: AtlasManager;
     declare time: Time
-    public ppu = 100;
+    public ppu = 1000;
     character: Character;
 
     constructor() {
@@ -32,7 +34,7 @@ export default class Game {
         this.atlasManager = await this.createAtlasLoader();
         this.layerManager = new LayerManager();
         this.playerController = new PlayerController();
-        const level = new Level(level0Desc);
+        this.levelManager = new LevelManager();
         this.createCharacter();
     }
 
