@@ -1,10 +1,11 @@
 import AtlasManager from './atlas/AltasManager';
 import LayerManager from "./LayerManager";
 import PlayerController from "./PlayerController";
-import Level from './Level';
+import Level from './levels/Level';
 import Character from '../webgl/Character';
 import { webgl } from '../../main';
 import Time from '../utils/Time';
+import { level0Desc } from './levels/0/description';
 
 export default class Game {
 
@@ -31,8 +32,7 @@ export default class Game {
         this.atlasManager = await this.createAtlasLoader();
         this.layerManager = new LayerManager();
         this.playerController = new PlayerController();
-        const level = new Level();
-        level.init();
+        const level = new Level(level0Desc);
         this.createCharacter();
     }
 

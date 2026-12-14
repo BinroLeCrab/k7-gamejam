@@ -14,7 +14,7 @@ export default class PlayerController {
     setupEventListeners() {
         // À adapter selon ce que ton InputManager envoie (je suppose un nombre entre -1 et 1,
         // avec 0 quand le joystick est relâché)
-        inputManager.on('joystick-move', (x: number) => {
+      inputManager.on('joystick-move', (x: number) => {
             this.joystickX = x;
         });
         inputManager.on('jump', () => {

@@ -51,6 +51,8 @@ export default class Character extends Group {
         this.position.y += this.velocityY * Game.instance.time.delta
     }
 
+    animateCharacter() {}
+
     dispose() {
         Game.instance?.playerController.removeCharacter(this);
     }

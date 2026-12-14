@@ -1,32 +1,40 @@
 import * as THREE from 'three/webgpu';
-import { webgl } from '../../main';
-import Game from './Game';
+import Game from '../Game';
 import { texture, uv, vec2 } from 'three/tsl';
+import { webgl } from '../../../main';
 
-export default class Level {
+export default class Sprite {
     atlasSize: { w: number; h: number };
     frameSize: { x: number; y: number; w: number; h: number };
     texture: THREE.Texture;
+    name: string;
+    atlasName: string;
+    mesh: THREE.Mesh;
 
-    constructor() {}
-    init() {
-        this.createLevel();
+    constructor(name: string, atlasName: string, pos: THREE.Vector2Like) {
+        this.atlasName = atlasName;
+        this.name = name;
+        this.createSprite();
+        this.mesh.position.set(pos.x, pos.y, 0);
     }
+
     getSizes() {
-        const name = 'testAtlas';
-        this.atlasSize = Game.instance.atlasManager.getMetaDataFromAtlas(name).size;
-        this.frameSize = Game.instance.atlasManager.getObjectFromAtlas(name, 'Rectangle 4.png').frame;
-        this.texture = Game.instance.atlasManager.items[name].texture;
+        this.atlasSize = Game.instance.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
+        this.frameSize = Game.instance.atlasManager.getObjectFromAtlas(this.atlasName, this.name).frame;
+        this.texture = Game.instance.atlasManager.items[this.atlasName].texture;
     }
-    createLevel() {
+
+    createSprite() {
         this.getSizes();
-        const mesh = new THREE.Mesh(this.createGeometry(), this.createMaterial());
-        webgl.scene.add(mesh);
-        mesh.lookAt(webgl.scene.cameraManager.camera.position)
+        this.mesh = new THREE.Mesh(this.createGeometry(), this.createMaterial());
+        webgl.scene.add(this.mesh);
+        this.mesh.lookAt(webgl.scene.cameraManager.camera.position);
     }
+
     createGeometry() {
         return new THREE.PlaneGeometry(this.frameSize.w / Game.instance.ppu, this.frameSize.h / Game.instance.ppu);
     }
+
     createMaterial() {
         const { x, y, w, h } = this.frameSize;
         const { w: aw, h: ah } = this.atlasSize;
