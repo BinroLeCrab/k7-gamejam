@@ -1,4 +1,4 @@
-import { Vector2Like } from 'three';
+import { Vector2Like } from 'three/webgpu';
 
 interface PlatformDesc {
     name: string;
