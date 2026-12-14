@@ -4,7 +4,7 @@ import { texture, uv, vec2 } from 'three/tsl';
 import { webgl } from '../../../main';
 import { K7 } from '../../constant/K7';
 import type { K7Color } from '../../constant/K7';
-import { AABB } from './types';
+import { AABB } from '../levels/types';
 
 export default class Sprite {
     declare atlasSize: { w: number; h: number };
