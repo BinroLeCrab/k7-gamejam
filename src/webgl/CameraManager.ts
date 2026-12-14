@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import inputManager from '../game/InputManager';
 import Game from '../game/Game';
 import { lerp } from 'three/src/math/MathUtils.js';
+import gsap from 'gsap';
 
 type CameraManagerOptions = {
     renderer: WebGPURenderer;
@@ -24,7 +25,10 @@ export default class CameraManager {
     debugFolder: FolderApi;
     private readonly viewSize = 10;
     declare aspect: number;
-    deadZone = { x: 2, y: 1 }
+    deadZone = { x: 2, y: 1 };
+    isZoomedOut = false;
+    cameraZoomOut = 0.3;
+    cameraZoomIn = 1;
 
     constructor(options: CameraManagerOptions) {
         this.renderer = options.renderer;
@@ -90,8 +94,12 @@ export default class CameraManager {
 
     setupEventListeners() {
         this.controls.addEventListener('change', this.controlsChangeHandler.bind(this));
-        inputManager.on("change-camera", () => {
-            console.log("Camera changed !");
+        inputManager.on('change-camera', () => {
+            gsap.to(this.camera, {
+                zoom: this.isZoomedOut ? this.cameraZoomIn : this.cameraZoomOut,
+                onUpdate: this.cameraChangedHandler,
+            });
+            this.isZoomedOut = !this.isZoomedOut;
         });
     }
 
@@ -121,19 +129,25 @@ export default class CameraManager {
         return inX && inY;
     }
 
+    cameraChangedHandler = () => {
+        this.camera.updateProjectionMatrix();
+    };
+
+
     /**
      * Debug
      */
     createDebugFolder() {
         if (!this.debugger) return;
-
-        const cameraChangedHandler = () => {
-            this.camera.updateProjectionMatrix();
-        };
-
         const cameraFolder = this.debugger.addFolder({ title: 'Camera' });
 
-        cameraFolder.addBinding(this.camera, 'zoom', { min: 1, max: 5 }).on('change', cameraChangedHandler);
+        cameraFolder.addBinding(this.camera, 'zoom', { min: 1, max: 5 }).on('change', this.cameraChangedHandler);
+        cameraFolder
+            .addBinding(this, 'cameraZoomIn', { min: 0, max: 5, step: 0.01 })
+            .on('change', this.cameraChangedHandler);
+        cameraFolder
+            .addBinding(this, 'cameraZoomOut', { min: 0, max: 5, step: 0.01 })
+            .on('change', this.cameraChangedHandler);
         cameraFolder.addButton({ title: 'Reset Camera' }).on('click', () => {
             sessionStorage.removeItem('cameraPosition');
             sessionStorage.removeItem('cameraTarget');
