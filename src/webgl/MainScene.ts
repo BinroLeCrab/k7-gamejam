@@ -6,7 +6,7 @@ import { Scene } from 'three/webgpu';
 import { Pane } from 'tweakpane';
 import CameraManager from './CameraManager';
 import { K7 } from '../constant/K7';
-import Character from './Character';
+import Character from '../game/objects/Character';
 
 type SceneOptions = {
     renderer: WebGPURenderer;

@@ -17,6 +17,26 @@ canvas {
     position: fixed;
     top: 0;
     left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 2;
     color: white;
+    pointer-events: none;
+    overflow: hidden;
+
+    * {
+        pointer-events: auto;
+    }
+}
+
+.ui-colors {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+}
+
+.ui-inventory {
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
 }

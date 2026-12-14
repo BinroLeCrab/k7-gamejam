@@ -13,10 +13,18 @@ interface DoorDesc {
     position: 'top' | 'bottom' | 'left' | 'right';
 }
 
+export interface OrbeDesc {
+    name: string;
+    atlasName: string;
+    position: Vector2Like;
+    color: K7Color;
+}
+
 export interface LevelDesc {
     platforms: PlatformDesc[];
     entry: DoorDesc;
     exit: DoorDesc;
+    orbes?: OrbeDesc[];
 }
 
 export interface AABB {
