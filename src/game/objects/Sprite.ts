@@ -26,33 +26,41 @@ export default class Sprite {
         this.createSprite();
         this.mesh.position.set(pos.x, pos.y, 0);
         this.transform.x = pos.x;
-        this.transform.y = pos.y
+        this.transform.y = pos.y;
 
-        if (this.color === "all") {
+        if (this.color === 'all') {
             return;
         }
         Game.instance?.layerManager.on("layer-changed", (currentLayer: number | null, savedLayer: number | null) => {
             this.toggleVisibility(currentLayer, savedLayer);
         });
 
-        this.toggleVisibility(Game.instance?.layerManager.currentLayer ?? null, Game.instance?.layerManager.savedLayer ?? null);
+        this.toggleVisibility(
+            Game.instance?.layerManager.currentLayer ?? null,
+            Game.instance?.layerManager.savedLayer ?? null,
+        );
+    }
 
+    setPosition(x: number, y: number) {
+        this.mesh.position.set(x, y, this.mesh.position.z);
+        this.transform.x = x;
+        this.transform.y = y;
     }
 
     toggleVisibility = (currentLayer: number | null, savedLayer: number | null) => {
-
-        if (currentLayer != null && K7[currentLayer] === this.color
-            || savedLayer != null && K7[savedLayer] === this.color) {
+        if (
+            (currentLayer != null && K7[currentLayer] === this.color) ||
+            (savedLayer != null && K7[savedLayer] === this.color)
+        ) {
             this.mesh.visible = true;
             this.visible = true;
         } else {
             this.mesh.visible = false;
             this.visible = false;
         }
+    };
 
-    }
-
-    getSizes() {
+    initSizes() {
         this.atlasSize = Game.instance!.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
         this.frameSize = Game!.instance!.atlasManager.getObjectFromAtlas(this.atlasName, this.name)!.frame;
         this.transform.w = this.frameSize.w / Game.instance!.ppu;
@@ -61,7 +69,7 @@ export default class Sprite {
     }
 
     createSprite() {
-        this.getSizes();
+        this.initSizes();
         this.mesh = new THREE.Mesh(this.createGeometry(), this.createMaterial());
         webgl.scene.add(this.mesh);
         // this.mesh.lookAt(webgl.scene.cameraManager.camera.position);

@@ -8,9 +8,12 @@ interface PlatformDesc {
     color: K7Color;
 }
 
-interface DoorDesc {
+export interface DoorDesc {
     type: 'entry' | 'exit';
-    position: 'top' | 'bottom' | 'left' | 'right';
+    name: string;
+    atlasName: string;
+    position: { x: number; y: number };
+    color?: K7Color; // 'all' par défaut
 }
 
 export interface OrbeDesc {

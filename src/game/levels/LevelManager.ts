@@ -1,4 +1,4 @@
-import { level0Desc } from './0/description';
+import { level0Desc, level1Desc } from './0/description';
 import Level from './Level';
 
 export class LevelManager {
@@ -9,6 +9,6 @@ export class LevelManager {
     }
 
     createLevels() {
-        this.currentLevel = new Level(level0Desc);
+        this.currentLevel = new Level(level1Desc);
     }
 }
