@@ -17,7 +17,6 @@ export default class Level {
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
-        this.createLevel();
     }
 
     createLevel() {
@@ -52,9 +51,21 @@ export default class Level {
     getExitDoorTransform(): AABB {
         return this.exitDoor.getTransform();
     }
-
+	
 	getOrbes(): Orbe[] {
         return this.orbes
             .filter((o) => o.visible);
+    }
+
+    getEntryDoorTransform(): AABB {
+        return this.entryDoor.getTransform();
+    }
+
+    destroyLevel() {
+        //we keep references in case we need to recreate the level.
+        this.platforms.forEach((p) => {
+            webgl.scene.remove(p.mesh);
+        });
+        webgl.scene.remove(this.exitDoor.mesh, this.entryDoor.mesh);
     }
 }

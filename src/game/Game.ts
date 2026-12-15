@@ -18,6 +18,7 @@ export default class Game {
     declare time: Time
     public ppu = 1000;
     declare character: Character;
+    public isPlaying = false;
 
     constructor() {
         console.log("Game initialized");
@@ -33,10 +34,11 @@ export default class Game {
         this.time = new Time();
         this.atlasManager = await this.createAtlasLoader();
         this.layerManager = new LayerManager();
-        this.playerController = new PlayerController();
         this.levelManager = new LevelManager();
+        this.playerController = new PlayerController();
       this.createCharacter();
       this.levelManager.init();
+        this.isPlaying = true;
     }
 
     async createAtlasLoader() {
@@ -54,5 +56,6 @@ export default class Game {
         this.playerController.update();
         this.character.update();
     }
+
 }
 

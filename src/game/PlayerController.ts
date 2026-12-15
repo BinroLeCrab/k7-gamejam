@@ -1,6 +1,8 @@
 import Character from "./objects/Character";
 import inputManager from "./InputManager";
 import Inventory from "./Inventory";
+import Game from './Game';
+import Level from './levels/Level';
 
 export default class PlayerController {
     characters: Character[] = [];
@@ -38,6 +40,15 @@ export default class PlayerController {
             this.keys.right = false;
             this.keys.space = false;
         });
+        Game.instance.levelManager.on('onLevelLoaded', this.onLevelLoaded);
+    }
+    onLevelLoaded = (level: Level) => {
+        this.moveCharacterToEntry(level);
+    };
+
+    moveCharacterToEntry(level: Level) {
+        const entryPos = level.getEntryDoorTransform();
+        this.characters[0].mesh.position.set(entryPos.x, entryPos.y);
     }
 
     private setKey(key: string, pressed: boolean) {

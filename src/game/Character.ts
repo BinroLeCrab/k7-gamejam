@@ -46,6 +46,7 @@ export default class Character extends EventEmitter {
     }
 
     update() {
+      if (!Game.instance.isPlaying) return;
         // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
 
