@@ -104,4 +104,7 @@ export default class Sprite {
     getTransform() {
         return this.transform;
     }
+
+    update() {
+    }
 }

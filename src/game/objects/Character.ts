@@ -64,6 +64,8 @@ export default class Character extends EventEmitter {
             collectible.collect();
         }
 
+        // quand il touche une platefomre qui bouge, ajouter la velocité x/y à celle du joueur
+
         // --- Axe X ---
         const targetVelocity = this.inputX * this.maxSpeed;
         this.velocityX = MathUtils.damp(this.velocityX, targetVelocity, this.damping, dt);

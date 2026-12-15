@@ -63,4 +63,8 @@ export class LevelManager extends EventEmitter {
             onComplete: this.loadNextLevel
         });
     }
+
+    update() {
+        this.currentLevel.update();
+    }
 }

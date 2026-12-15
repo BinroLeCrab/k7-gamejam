@@ -81,4 +81,9 @@ export default class Level {
         });
         webgl.scene.remove(this.exitDoor.mesh, this.entryDoor.mesh);
     }
+
+    update() {
+        this.platforms.forEach((p) => p.update());
+        this.orbes.forEach((o) => o?.update());
+    }
 }
