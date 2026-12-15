@@ -6,6 +6,8 @@ interface PlatformDesc {
     atlasName: string;
     position: Vector2Like;
     color: K7Color;
+    type?: 'static' | 'moving';
+    direction?: "horizontal" | "vertical";
 }
 
 export interface DoorDesc {

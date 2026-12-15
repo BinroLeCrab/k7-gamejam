@@ -10,17 +10,17 @@ export class LevelManager extends EventEmitter {
     declare currentLevel: Level;
     levels: Level[] = [];
     isLevelReady = true;
-    transitionElem: HTMLDivElement
+    transitionElem: HTMLDivElement | null;
 
     constructor() {
         super()
         this.createLevels();
         this.transitionElem = document.querySelector('#transition');
-        this.transitionElem.style.opacity = '0';
+        this.transitionElem!.style.opacity = '0';
     }
 
     init() {
-        Game.instance.character.on('onExitTouched', () => {
+        Game.instance!.character.on('onExitTouched', () => {
             if (this.isLevelReady) {
                 this.onLevelCompleted();
             }
@@ -62,5 +62,9 @@ export class LevelManager extends EventEmitter {
             opacity: 1,
             onComplete: this.loadNextLevel
         });
+    }
+
+    update() {
+        this.currentLevel.update();
     }
 }

@@ -6,14 +6,18 @@ import { AABB, DoorDesc, LevelDesc } from './types';
 import Sprite from '../objects/Sprite';
 import Door from '../objects/Door';
 import Orbe from '../objects/Orbe';
+import MovingPlatform from '../objects/MovingPlatform';
 
 type Bounds = { l: number; r: number; t: number; b: number };
 
 export default class Level {
     desc: LevelDesc;
-    platforms: Sprite[] = [];
+    platforms: (Sprite | MovingPlatform)[] = [];
     doors: Door[] = [];
     orbes: Orbe[] = [];
+
+    exitDoor!: Door;
+    entryDoor!: Door;
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
@@ -33,8 +37,17 @@ export default class Level {
 
     createPlatforms() {
         this.desc.platforms.forEach((p) => {
-            this.platforms.push(new Sprite(p.name, p.atlasName, p.position, p.color));
+            if (p.type === 'moving') {
+                this.platforms.push(new MovingPlatform(p.name, p.atlasName, p.position, p.color, p.direction));
+            } else {
+                this.platforms.push(new Sprite(p.name, p.atlasName, p.position, p.color));
+            }
         });
+    }
+
+    getPlatforms(): (Sprite | MovingPlatform)[] {
+        return this.platforms
+            .filter((p) => p.visible);
     }
 
     createDoors() {
@@ -51,8 +64,8 @@ export default class Level {
     getExitDoorTransform(): AABB {
         return this.exitDoor.getTransform();
     }
-	
-	getOrbes(): Orbe[] {
+
+    getOrbes(): Orbe[] {
         return this.orbes
             .filter((o) => o.visible);
     }
@@ -67,5 +80,10 @@ export default class Level {
             webgl.scene.remove(p.mesh);
         });
         webgl.scene.remove(this.exitDoor.mesh, this.entryDoor.mesh);
+    }
+
+    update() {
+        this.platforms.forEach((p) => p.update());
+        this.orbes.forEach((o) => o?.update());
     }
 }
