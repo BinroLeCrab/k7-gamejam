@@ -1,13 +1,17 @@
 // @ts-ignore
 import { Axis } from "axis-api";
+import { EventEmitter } from "../utils/EventEmitter";
 
-export class AlternativeController {
+export class AlternativeController extends EventEmitter {
 
     controller: any;
 
     connected: boolean = false;
 
+    previousColor: { R: number, G: number, B: number } | null = null;
+
     constructor() {
+        super();
 
         this.controller = Axis.getAlternativeController("k7-controller");
         // this.controller.connectHandler(3);
@@ -34,8 +38,21 @@ export class AlternativeController {
     }
 
     onMessage = (e: any) => {
-        console.log(`Message from ${e.name} on slot ${e.slot}:`, e);
-        (document.getElementById("response") as HTMLElement).textContent = `${e.data["R"]}`;
+
+        if (e.data) {
+            const data = e.data;
+            // (document.getElementById("response") as HTMLElement).textContent = `${e.data["R"]}, ${e.data["G"]}, ${e.data["B"]}`;
+
+            if (this.previousColor && this.previousColor.R === data["R"] && this.previousColor.G === data["G"] && this.previousColor.B === data["B"]) {
+                return;
+            }
+
+            this.previousColor = { R: data["R"], G: data["G"], B: data["B"] };
+
+            this.trigger("color-changed", [data["R"], data["G"], data["B"]]);
+
+        }
+
     }
 
 }

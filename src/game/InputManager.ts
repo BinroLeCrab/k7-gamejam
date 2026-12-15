@@ -91,10 +91,16 @@ class InputManager extends EventEmitter {
         });
 
         this.nextColorButton.addEventListener("keydown", () => {
+            // if (this.k7Controller.connected) {
+            //     return;
+            // }
             this.trigger("next-color");
         });
 
         this.previousColorButton.addEventListener("keydown", () => {
+            // if (this.k7Controller.connected) {
+            //     return;
+            // }
             this.trigger("previous-color");
         });
 
