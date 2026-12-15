@@ -1,4 +1,4 @@
-import { AABB, LevelDesc } from './types';
+import { AABB, BACKGROUND_Z, LevelDesc } from './types';
 import Sprite from '../objects/Sprite';
 import Door from '../objects/Door';
 import Orbe from '../objects/Orbe';
@@ -10,6 +10,7 @@ export default class Level {
     orbes: Orbe[] = [];
     declare entryDoor: Door;
     declare exitDoor: Door;
+    bg: Sprite | null = null;
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
@@ -21,6 +22,7 @@ export default class Level {
 
     /** Crée les objets du niveau à partir de sa description. Peut être rappelé après destroyLevel(). */
     createLevel() {
+        this.createBackground();
         this.createPlatforms();
         this.createDoors();
         this.createOrbes();
@@ -44,6 +46,12 @@ export default class Level {
         this.exitDoor = new Door(this.desc.exit);
     }
 
+    createBackground() {
+        if (!this.desc.background) return;
+        this.bg = new Sprite(this.desc.background);
+        this.bg.mesh.position.z = BACKGROUND_Z;
+    }
+
     getPlatformTransforms(): AABB[] {
         return this.platforms.filter((p) => p.visible).map((p) => p.getTransform());
     }
@@ -63,7 +71,8 @@ export default class Level {
 
     /** Retire tous les objets de la scène. La description est conservée pour recréer le niveau. */
     destroyLevel() {
-        [...this.platforms, ...this.orbes, this.entryDoor, this.exitDoor].forEach((s) => s?.dispose());
+        [...this.platforms, ...this.orbes, this.entryDoor, this.exitDoor, this.bg].forEach((s) => s?.dispose());
+        this.bg = null;
         this.platforms = [];
         this.orbes = [];
     }

@@ -19,6 +19,7 @@ export default class EditorLevel {
             type: s.type,
             movement: s.movement,
         });
+        if (desc.background) this.add('background', toData(desc.background));
         this.add('entry', toData(desc.entry));
         this.add('exit', toData(desc.exit));
         desc.platforms.forEach((p) => this.add('platform', toData(p)));
@@ -46,9 +47,14 @@ export default class EditorLevel {
         return this.entities.filter((e) => e.kind === kind);
     }
 
-    /** Objet le plus en avant sous le point (orbes, puis portes, puis plateformes). */
-    pick(p: { x: number; y: number }) {
+    /**
+     * Objet le plus en avant sous le point (orbes, puis portes, puis plateformes).
+     * Le fond, qui couvre toute la vue, n'est attrapable que s'il est déjà sélectionné
+     * (via le bouton « Fond ») : un clic dans le vide déplace donc toujours la vue.
+     */
+    pick(p: { x: number; y: number }, selected?: EditorEntity | null) {
         const priority: EntityKind[] = ['orbe', 'entry', 'exit', 'platform'];
+        if (selected?.kind === 'background') priority.push('background');
         for (const kind of priority) {
             const hits = this.ofKind(kind).filter((e) => e.contains(p));
             if (hits.length) return hits[hits.length - 1];
@@ -65,8 +71,10 @@ export default class EditorLevel {
     toDesc(): LevelDesc {
         const [entry] = this.ofKind('entry');
         const [exit] = this.ofKind('exit');
+        const [background] = this.ofKind('background');
         return {
             name: this.name,
+            background: background?.toDesc(),
             entry: entry.toDesc(),
             exit: exit.toDesc(),
             platforms: this.ofKind('platform').map((e) => e.toDesc() as LevelDesc['platforms'][number]),

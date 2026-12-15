@@ -73,7 +73,12 @@ export interface LevelDesc {
     exit: DoorDesc;
     platforms: PlatformDesc[];
     orbes: OrbeDesc[];
+    /** Image de fond, optionnelle : sprite décoratif sans collision, dessiné derrière tout le reste. */
+    background?: SpriteDesc;
 }
+
+/** Profondeur du fond : derrière les plateformes (z = 0) et la grille de l'éditeur. */
+export const BACKGROUND_Z = -0.5;
 
 export const DEFAULT_SCALE = 1;
 

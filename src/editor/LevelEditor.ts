@@ -3,7 +3,7 @@ import { atlases } from '../game/atlas/atlases';
 import type { K7Color } from '../constant/K7';
 import type { LevelDesc, Vec2 } from '../game/levels/types';
 import EditorLevel from './EditorLevel';
-import EditorEntity, { isDoor } from './EditorEntity';
+import EditorEntity, { isColorless, isDoor } from './EditorEntity';
 import EditorViewport, { GRID_STEP, snap } from './EditorViewport';
 import EditorUI, { EditorActions, EntityChange } from './ui/EditorUI';
 import { EditorApi, LEVEL_NAME_RE, LevelListItem } from './EditorApi';
@@ -276,6 +276,29 @@ export default class LevelEditor implements EditorActions {
         this.commit();
     };
 
+    /** Sélectionne le fond du niveau, ou en crée un (premier visuel de l'atlas « bg » s'il existe). */
+    selectBackground = () => {
+        if (!this.level) return;
+        const existing = this.level.ofKind('background')[0];
+        if (existing) {
+            this.select(existing);
+            this.viewport.focus(existing.data.position);
+            return;
+        }
+        const atlas = atlases.find((a) => a.name === 'bg') ?? atlases[0];
+        const entity = this.level.add('background', {
+            id: this.level.newId('background'),
+            atlasName: atlas.name,
+            spriteName: atlas.atlasData.frames[0].filename,
+            position: this.viewport.getCenter(),
+            scale: 1,
+            color: 'all',
+        });
+        this.select(entity);
+        this.commit();
+        this.ui.setStatus('Fond ajouté. Choisis son visuel à droite ; il ne se sélectionne que via le bouton « Fond ».');
+    };
+
     selectDoor = (kind: 'entry' | 'exit') => {
         const door = this.level?.ofKind(kind)[0];
         if (!door) return;
@@ -313,7 +336,7 @@ export default class LevelEditor implements EditorActions {
 
     duplicate = () => {
         const source = this.selected;
-        if (!this.level || !source || isDoor(source.kind)) return;
+        if (!this.level || !source || (source.kind !== 'platform' && source.kind !== 'orbe')) return;
         const entity = this.level.add(source.kind, {
             ...source.data,
             id: this.level.newId(source.kind),
@@ -345,7 +368,7 @@ export default class LevelEditor implements EditorActions {
     /** Avec un calque choisi, atténue les objets colorés d'une autre couleur. */
     private applyLayerPreview() {
         this.level?.entities.forEach((e) => {
-            const color = isDoor(e.kind) ? 'all' : e.data.color;
+            const color = isColorless(e.kind) ? 'all' : e.data.color;
             e.setDimmed(this.layerPreview !== 'all' && color !== 'all' && color !== this.layerPreview);
         });
     }
@@ -383,7 +406,7 @@ export default class LevelEditor implements EditorActions {
             return;
         }
 
-        const hit = this.level.pick(p);
+        const hit = this.level.pick(p, this.selected);
         this.select(hit ?? null);
         if (hit) {
             const { x, y } = hit.data.position;

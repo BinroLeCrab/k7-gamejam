@@ -1,5 +1,5 @@
 import { K7, K7Color } from '../../constant/K7';
-import EditorEntity, { EntityKind, KIND_LABELS, isDoor } from '../EditorEntity';
+import EditorEntity, { EntityKind, KIND_LABELS, isColorless } from '../EditorEntity';
 import type { LevelListItem } from '../EditorApi';
 import AtlasPicker from './AtlasPicker';
 import { button, el } from './dom';
@@ -28,6 +28,7 @@ export interface EditorActions {
     redo(): void;
     add(kind: 'platform' | 'orbe'): void;
     selectDoor(kind: 'entry' | 'exit'): void;
+    selectBackground(): void;
     updateEntity(entity: EditorEntity, change: EntityChange): void;
     togglePreview(): void;
     setFrame(atlasName: string, spriteName: string): void;
@@ -107,6 +108,15 @@ export default class EditorUI {
                     { className: 'button-row' },
                     button('▭ Plateforme', () => actions.add('platform')),
                     button('● Orbe', () => actions.add('orbe')),
+                ),
+                el('h3', {}, 'Décor'),
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('🖼 Fond', actions.selectBackground, {
+                        className: 'background',
+                        title: 'Sélectionne le fond du niveau, ou en ajoute un',
+                    }),
                 ),
                 el('h3', {}, 'Portes'),
                 el(
@@ -239,7 +249,7 @@ export default class EditorUI {
                 number('Y', data.position.y, GRID_STEP, (y) => this.actions.updateEntity(entity, { y })),
             ),
             number('Échelle', data.scale, 0.05, (scale) => this.actions.updateEntity(entity, { scale }), 0.01),
-            !isDoor(kind) &&
+            !isColorless(kind) &&
                 (() => {
                     const select = el(
                         'select',
@@ -253,12 +263,18 @@ export default class EditorUI {
                 })(),
             el('p', { className: 'frame' }, `${data.atlasName} / ${data.spriteName}`),
             kind === 'platform' && this.renderPlatformFields(entity, number),
-            !isDoor(kind) &&
+            (kind === 'platform' || kind === 'orbe') &&
                 el(
                     'div',
                     { className: 'button-row' },
                     button('Dupliquer', this.actions.duplicate),
                     button('Supprimer', this.actions.remove, { className: 'danger' }),
+                ),
+            kind === 'background' &&
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('Retirer le fond', this.actions.remove, { className: 'danger' }),
                 ),
         ];
         this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));
