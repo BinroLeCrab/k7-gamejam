@@ -54,8 +54,8 @@ export default class Game {
 
     update() {
         this.playerController.update();
-        this.character.update();
         this.levelManager.update();
+        this.character.update();
     }
 
 }

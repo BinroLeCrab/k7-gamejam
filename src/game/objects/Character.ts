@@ -23,6 +23,7 @@ export default class Character extends EventEmitter {
     velocityX = 0;
     velocityY = 0;
     grounded = false;
+    private groundPlatform: MovingPlatform | null = null;
 
     width = 0.5;
     height = 0.5;
@@ -56,6 +57,9 @@ export default class Character extends EventEmitter {
         // const solids: AABB[] = level ? level.getPlatformTransforms() : [];
         const solids: (Sprite | MovingPlatform)[] = level ? level.getPlatforms() : [];
         const collectibles: Orbe[] = level ? level.getOrbes() : [];
+        const supportPlatform = this.groundPlatform && solids.includes(this.groundPlatform)
+            ? this.groundPlatform
+            : null;
 
         // --- Collectibles ---
         for (const collectible of collectibles) {
@@ -64,14 +68,13 @@ export default class Character extends EventEmitter {
             collectible.collect();
         }
 
-        // quand il touche une platefomre qui bouge, ajouter la velocité x/y à celle du joueur
-
         // --- Axe X ---
         const targetVelocity = this.inputX * this.maxSpeed;
         this.velocityX = MathUtils.damp(this.velocityX, targetVelocity, this.damping, dt);
         if (Math.abs(this.velocityX) < 0.001 && this.inputX === 0) this.velocityX = 0;
 
-        this.mesh.position.x += this.velocityX * dt;
+        const platformVelocityX = supportPlatform?.direction === 'horizontal' ? supportPlatform.velocityX : 0;
+        this.mesh.position.x += (this.velocityX + platformVelocityX) * dt;
 
         for (const solid of solids) {
             const solidTransform = solid.getTransform();
@@ -86,8 +89,10 @@ export default class Character extends EventEmitter {
         if (this.jumpPressed && this.grounded) this.velocityY = this.jumpSpeed;
 
         this.velocityY -= this.gravity * dt;
-        this.mesh.position.y += this.velocityY * dt;
+        const platformVelocityY = supportPlatform?.direction === 'vertical' ? supportPlatform.velocityY : 0;
+        this.mesh.position.y += (this.velocityY + platformVelocityY) * dt;
         this.grounded = false;
+        this.groundPlatform = null;
 
         for (const solid of solids) {
             const solidTransform = solid.getTransform();
@@ -95,6 +100,7 @@ export default class Character extends EventEmitter {
             if (this.velocityY < 0) {
                 this.mesh.position.y = solidTransform.y + solidTransform.h / 2 + this.height / 2;
                 this.grounded = true;
+                if (solid instanceof MovingPlatform) this.groundPlatform = solid;
             } else if (this.velocityY > 0) {
                 this.mesh.position.y = solidTransform.y - solidTransform.h / 2 - this.height / 2;
             }
@@ -127,6 +133,7 @@ export default class Character extends EventEmitter {
         this.mesh.position.set(0, 0, 0);
         this.velocityX = 0;
         this.velocityY = 0;
+        this.groundPlatform = null;
     }
 
     animateCharacter() { }
