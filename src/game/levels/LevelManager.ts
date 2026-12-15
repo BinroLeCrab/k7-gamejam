@@ -53,6 +53,7 @@ export class LevelManager extends EventEmitter {
             opacity: 0,
         });
         this.trigger('onLevelLoaded', [this.currentLevel])
+        this.isLevelReady = true;
     }
 
     onLevelCompleted() {
