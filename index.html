@@ -8,7 +8,8 @@
 </head>
 
 <body>
-    <div style="width: 100vw; height: 100vh; position: absolute; background-color: black; z-index: 100; pointer-events: none;" id="transition"></div>
+    <div style="width: 100vw; height: 100vh; position: absolute; background-color: black; z-index: 100; pointer-events: none;"
+        id="transition"></div>
     <canvas></canvas>
     <div id="ui">
         <div class="ui-colors">
@@ -17,6 +18,10 @@
         </div>
         <div class="ui-inventory">
             <p>orbes: <span id="orbes-count"></span></p>
+        </div>
+        <div class="ui-debug">
+            <p>K7 status: <span id="k7-status">disconnected</span></p>
+            <p>response: <span id="response"></span></p>
         </div>
     </div>
     <script type="module" src="/main.ts" defer></script>
