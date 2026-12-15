@@ -73,7 +73,7 @@ export default class Character extends EventEmitter {
         this.velocityX = MathUtils.damp(this.velocityX, targetVelocity, this.damping, dt);
         if (Math.abs(this.velocityX) < 0.001 && this.inputX === 0) this.velocityX = 0;
 
-        const platformVelocityX = supportPlatform?.direction === 'horizontal' ? supportPlatform.velocityX : 0;
+        const platformVelocityX = supportPlatform?.velocityX ?? 0;
         this.mesh.position.x += (this.velocityX + platformVelocityX) * dt;
 
         for (const solid of solids) {
@@ -90,7 +90,7 @@ export default class Character extends EventEmitter {
         if (this.jumpPressed && this.grounded) this.velocityY = this.jumpSpeed;
 
         this.velocityY -= this.gravity * dt;
-        const platformVelocityY = supportPlatform?.direction === 'vertical' ? supportPlatform.velocityY : 0;
+        const platformVelocityY = supportPlatform?.velocityY ?? 0;
         this.mesh.position.y += (this.velocityY + platformVelocityY) * dt;
         this.grounded = false;
         this.groundPlatform = null;

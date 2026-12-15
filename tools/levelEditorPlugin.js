@@ -212,6 +212,19 @@ function validateDesc(desc) {
     if (!isSprite(desc.exit)) return 'Porte de sortie invalide.';
     if (!Array.isArray(desc.platforms) || !desc.platforms.every(isSprite)) return 'Plateformes invalides.';
     if (!Array.isArray(desc.orbes) || !desc.orbes.every(isSprite)) return 'Orbes invalides.';
+    for (const p of desc.platforms) {
+        if (p.type !== undefined && p.type !== 'static' && p.type !== 'moving') return `Type de plateforme inconnu : ${p.type}`;
+        if (p.type === 'moving') {
+            const m = p.movement;
+            const isVec = (v) => typeof v?.x === 'number' && typeof v?.y === 'number';
+            if (!m || !Array.isArray(m.path) || m.path.length === 0 || !m.path.every(isVec)) {
+                return `Plateforme ${p.id} : trajet invalide (au moins un point).`;
+            }
+            if (!(m.speed > 0)) return `Plateforme ${p.id} : la vitesse doit être positive.`;
+            if (!['pingpong', 'loop'].includes(m.mode)) return `Plateforme ${p.id} : mode inconnu.`;
+            if (!['linear', 'inOut'].includes(m.ease)) return `Plateforme ${p.id} : easing inconnu.`;
+        }
+    }
     const ids = [desc.entry, desc.exit, ...desc.platforms, ...desc.orbes].map((s) => s.id);
     if (new Set(ids).size !== ids.length) return 'Des identifiants sont en double.';
     return null;
@@ -221,14 +234,34 @@ function validateDesc(desc) {
 /*  Génération de code (style Prettier du projet : 4 espaces, quotes simples) */
 /* -------------------------------------------------------------------------- */
 
-const KEY_ORDER = ['name', 'id', 'spriteName', 'atlasName', 'position', 'scale', 'color', 'entry', 'exit', 'platforms', 'orbes'];
+const KEY_ORDER = [
+    'name',
+    'id',
+    'type',
+    'spriteName',
+    'atlasName',
+    'position',
+    'scale',
+    'color',
+    'movement',
+    'path',
+    'speed',
+    'delay',
+    'pause',
+    'mode',
+    'ease',
+    'entry',
+    'exit',
+    'platforms',
+    'orbes',
+];
 
 export function generateDescription(desc) {
     const clean = {
         name: desc.name,
         entry: pickSprite(desc.entry, false),
         exit: pickSprite(desc.exit, false),
-        platforms: desc.platforms.map((p) => pickSprite(p, true)),
+        platforms: desc.platforms.map(pickPlatform),
         orbes: desc.orbes.map((o) => pickSprite(o, true)),
     };
     return [
@@ -251,6 +284,22 @@ function pickSprite(s, withColor) {
         scale: round(s.scale ?? 1),
     };
     if (withColor) out.color = s.color ?? 'all';
+    return out;
+}
+
+function pickPlatform(p) {
+    const out = { ...pickSprite(p, true), type: p.type === 'moving' ? 'moving' : 'static' };
+    if (out.type === 'moving') {
+        const m = p.movement;
+        out.movement = {
+            path: m.path.map((v) => ({ x: round(v.x), y: round(v.y) })),
+            speed: round(m.speed),
+            delay: round(m.delay ?? 0),
+            pause: round(m.pause ?? 0),
+            mode: m.mode ?? 'pingpong',
+            ease: m.ease ?? 'inOut',
+        };
+    }
     return out;
 }
 

@@ -21,10 +21,42 @@ export interface SpriteDesc {
     scale?: number;
 }
 
+export type PlatformType = 'static' | 'moving';
+
+/** Trajet d'une plateforme mobile. */
+export interface PlatformMovement {
+    /**
+     * Points du trajet, relatifs à `position` (le départ). Au moins un point.
+     * Ex. [{ x: 3, y: 0 }] : va-et-vient horizontal de 3 unités.
+     */
+    path: Vec2[];
+    /** Vitesse moyenne, en unités monde par seconde. */
+    speed: number;
+    /** Attente avant le premier départ, en secondes. */
+    delay: number;
+    /** Pause à chaque point du trajet, en secondes. */
+    pause: number;
+    /** 'pingpong' : aller-retour sur le trajet ; 'loop' : revient directement au départ puis recommence. */
+    mode: 'pingpong' | 'loop';
+    /** 'inOut' : accélère puis ralentit sur chaque segment ; 'linear' : vitesse constante. */
+    ease: 'linear' | 'inOut';
+}
+
+export const DEFAULT_MOVEMENT: PlatformMovement = {
+    path: [{ x: 3, y: 0 }],
+    speed: 0.7,
+    delay: 0,
+    pause: 0,
+    mode: 'pingpong',
+    ease: 'inOut',
+};
+
 export interface PlatformDesc extends SpriteDesc {
     color: K7Color;
-    type?: 'static' | 'moving';
-    direction?: "horizontal" | "vertical";
+    /** 'static' par défaut. */
+    type?: PlatformType;
+    /** Requis quand type === 'moving'. */
+    movement?: PlatformMovement;
 }
 
 /** Porte d'entrée ou de sortie : toujours visible, pas de couleur. */

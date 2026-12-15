@@ -20,6 +20,7 @@ const level: LevelDesc = {
     platforms: [
         {
             id: 'platform-a5ad8e',
+            type: 'static',
             spriteName: 'Rectangle 3.png',
             atlasName: 'testAtlas',
             position: { x: -2, y: -1 },
@@ -28,6 +29,7 @@ const level: LevelDesc = {
         },
         {
             id: 'platform-44z7bg',
+            type: 'static',
             spriteName: 'Rectangle 4.png',
             atlasName: 'testAtlas',
             position: { x: 2, y: -1 },
@@ -36,6 +38,7 @@ const level: LevelDesc = {
         },
         {
             id: 'platform-nu8kpi',
+            type: 'static',
             spriteName: 'Rectangle 7.png',
             atlasName: 'testAtlas',
             position: { x: 0, y: -1 },

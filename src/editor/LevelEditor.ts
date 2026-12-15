@@ -5,7 +5,7 @@ import type { LevelDesc, Vec2 } from '../game/levels/types';
 import EditorLevel from './EditorLevel';
 import EditorEntity, { isDoor } from './EditorEntity';
 import EditorViewport, { GRID_STEP, snap } from './EditorViewport';
-import EditorUI, { EditorActions } from './ui/EditorUI';
+import EditorUI, { EditorActions, EntityChange } from './ui/EditorUI';
 import { EditorApi, LEVEL_NAME_RE, LevelListItem } from './EditorApi';
 import './editor.scss';
 
@@ -30,7 +30,12 @@ export default class LevelEditor implements EditorActions {
     private historyIndex = -1;
     private savedSnapshot = '';
 
-    private drag: { entity: EditorEntity; offset: Vec2; moved: boolean } | null = null;
+    /** handle : index du point de trajet déplacé, sinon c'est l'objet entier. */
+    private drag: { entity: EditorEntity; offset: Vec2; moved: boolean; handle: number } | null = null;
+
+    /** Aperçu animé des plateformes mobiles : temps écoulé, ou null si arrêté. */
+    private previewTime: number | null = null;
+    private lastFrame = performance.now();
 
     constructor() {
         // Le jeu n'est pas lancé : on ne crée que ce dont les sprites ont besoin (atlas, ppu).
@@ -53,7 +58,25 @@ export default class LevelEditor implements EditorActions {
         else this.ui.setStatus('Aucun niveau : crée-en un avec « + Nouveau ».');
     }
 
-    update() {}
+    update() {
+        const now = performance.now();
+        const dt = (now - this.lastFrame) / 1000;
+        this.lastFrame = now;
+        if (this.previewTime === null || !this.level) return;
+        this.previewTime += Math.min(dt, 1 / 15);
+        this.level.entities.forEach((e) => e.preview(this.previewTime));
+    }
+
+    togglePreview = () => {
+        this.setPreview(this.previewTime === null);
+    };
+
+    private setPreview(on: boolean) {
+        if (on === (this.previewTime !== null)) return;
+        this.previewTime = on ? 0 : null;
+        if (!on) this.level?.entities.forEach((e) => e.preview(null));
+        this.ui.setPreviewState(on);
+    }
 
     /* ---------------------------------------------------------------------- */
     /*  Niveaux                                                               */
@@ -92,6 +115,7 @@ export default class LevelEditor implements EditorActions {
 
     /** Remplace les objets affichés par ceux de la description. */
     private setLevel(desc: LevelDesc, selectedId?: string | null) {
+        this.setPreview(false);
         this.level?.dispose();
         this.selected = null;
         this.level = new EditorLevel(desc);
@@ -259,7 +283,10 @@ export default class LevelEditor implements EditorActions {
         this.viewport.focus(door.data.position);
     };
 
-    updateEntity = (entity: EditorEntity, change: { x?: number; y?: number; scale?: number; color?: K7Color }) => {
+    updateEntity = (entity: EditorEntity, change: EntityChange) => {
+        this.setPreview(false);
+        if (change.type !== undefined) entity.setPlatformType(change.type);
+        if (change.movement !== undefined) entity.setMovement(change.movement);
         if (change.x !== undefined || change.y !== undefined) {
             entity.setPosition(change.x ?? entity.data.position.x, change.y ?? entity.data.position.y);
         }
@@ -345,11 +372,22 @@ export default class LevelEditor implements EditorActions {
             return;
         }
         const p = this.viewport.screenToWorld(e.clientX, e.clientY);
+        this.setPreview(false);
+
+        // Poignée d'un point de trajet de la plateforme mobile sélectionnée
+        const handle = this.selected?.pickHandle(p) ?? -1;
+        if (this.selected && handle !== -1) {
+            const { x, y } = this.selected.data.movement!.path[handle];
+            const origin = this.selected.data.position;
+            this.drag = { entity: this.selected, offset: { x: p.x - (origin.x + x), y: p.y - (origin.y + y) }, moved: false, handle };
+            return;
+        }
+
         const hit = this.level.pick(p);
         this.select(hit ?? null);
         if (hit) {
             const { x, y } = hit.data.position;
-            this.drag = { entity: hit, offset: { x: p.x - x, y: p.y - y }, moved: false };
+            this.drag = { entity: hit, offset: { x: p.x - x, y: p.y - y }, moved: false, handle: -1 };
         } else {
             this.viewport.startPan(e);
         }
@@ -365,9 +403,18 @@ export default class LevelEditor implements EditorActions {
             x = snap(x);
             y = snap(y);
         }
-        const { position } = this.drag.entity.data;
-        if (x === position.x && y === position.y) return;
-        this.drag.entity.setPosition(x, y);
+        const { entity, handle } = this.drag;
+        const { position } = entity.data;
+        if (handle !== -1) {
+            // le point est stocké relativement au départ de la plateforme
+            const offset = { x: x - position.x, y: y - position.y };
+            const current = entity.data.movement!.path[handle];
+            if (offset.x === current.x && offset.y === current.y) return;
+            entity.setPathPoint(handle, offset);
+        } else {
+            if (x === position.x && y === position.y) return;
+            entity.setPosition(x, y);
+        }
         this.drag.moved = true;
         this.ui.renderInspector(this.drag.entity);
     };
@@ -399,6 +446,8 @@ export default class LevelEditor implements EditorActions {
         } else if (key === 'delete' || key === 'backspace') {
             e.preventDefault();
             this.remove();
+        } else if (key === 'p' && !mod) {
+            this.togglePreview();
         } else if (key === 'escape') {
             this.select(null);
         } else if (key.startsWith('arrow') && this.selected) {

@@ -20,6 +20,7 @@ const level: LevelDesc = {
     platforms: [
         {
             id: 'platform-t8out6',
+            type: 'static',
             spriteName: 'Rectangle 1.png',
             atlasName: 'testAtlas',
             position: { x: -2, y: -1 },
@@ -28,6 +29,7 @@ const level: LevelDesc = {
         },
         {
             id: 'platform-rpsgrn',
+            type: 'static',
             spriteName: 'Rectangle 1.png',
             atlasName: 'testAtlas',
             position: { x: 2, y: -1 },
@@ -35,7 +37,46 @@ const level: LevelDesc = {
             color: 'red',
         },
         {
+            id: 'platform-wj9005',
+            type: 'moving',
+            spriteName: 'Rectangle 1.png',
+            atlasName: 'testAtlas',
+            position: { x: 4, y: -1 },
+            scale: 1,
+            color: 'red',
+            movement: {
+                path: [
+                    { x: 0, y: 3 },
+                ],
+                speed: 0.7,
+                delay: 0,
+                pause: 0,
+                mode: 'pingpong',
+                ease: 'inOut',
+            },
+        },
+        {
+            id: 'platform-p8wjv4',
+            type: 'moving',
+            spriteName: 'Rectangle 1.png',
+            atlasName: 'testAtlas',
+            position: { x: 6, y: -1 },
+            scale: 1,
+            color: 'red',
+            movement: {
+                path: [
+                    { x: 3, y: 1.75 },
+                ],
+                speed: 0.7,
+                delay: 0,
+                pause: 0,
+                mode: 'pingpong',
+                ease: 'inOut',
+            },
+        },
+        {
             id: 'platform-gkzshc',
+            type: 'static',
             spriteName: 'Rectangle 1.png',
             atlasName: 'testAtlas',
             position: { x: -3.75, y: -1 },

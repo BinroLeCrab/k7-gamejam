@@ -1,5 +1,5 @@
 import EditorEntity, { EntityData, EntityKind, generateId } from './EditorEntity';
-import { DEFAULT_SCALE, LevelDesc, SpriteDesc } from '../game/levels/types';
+import { DEFAULT_SCALE, LevelDesc, PlatformDesc, SpriteDesc } from '../game/levels/types';
 import type { K7Color } from '../constant/K7';
 
 /** Le niveau en cours d'édition : ses objets et leur conversion vers/depuis LevelDesc. */
@@ -9,13 +9,15 @@ export default class EditorLevel {
 
     constructor(desc: LevelDesc) {
         this.name = desc.name;
-        const toData = (s: SpriteDesc & { color?: K7Color }): EntityData => ({
+        const toData = (s: SpriteDesc & { color?: K7Color } & Partial<PlatformDesc>): EntityData => ({
             id: s.id,
             spriteName: s.spriteName,
             atlasName: s.atlasName,
             position: { ...s.position },
             scale: s.scale ?? DEFAULT_SCALE,
             color: s.color ?? 'all',
+            type: s.type,
+            movement: s.movement,
         });
         this.add('entry', toData(desc.entry));
         this.add('exit', toData(desc.exit));
@@ -90,7 +92,7 @@ export default class EditorLevel {
             name,
             entry: base('entry', -2, 0.5),
             exit: base('exit', 2, 0.5),
-            platforms: [{ ...base('platform', 0, -0.5), color: 'all' }],
+            platforms: [{ ...base('platform', 0, -0.5), color: 'all', type: 'static' }],
             orbes: [],
         };
     }

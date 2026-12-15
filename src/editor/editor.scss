@@ -98,6 +98,13 @@ body.editor-mode {
     padding: 0 12px;
     background: var(--bg);
     border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+
+    .status {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
 
     .back {
         color: var(--muted);
@@ -313,5 +320,41 @@ body.editor-mode {
 
     li {
         margin-bottom: 2px;
+    }
+}
+
+.platform-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+
+    h4 {
+        margin: 4px 0 0;
+        font-size: 11px;
+        font-weight: 600;
+        color: #ff9f1c;
+    }
+
+    .path-point {
+        align-items: flex-end;
+
+        .point-index {
+            width: 14px;
+            padding-bottom: 6px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        > button {
+            flex: 0 0 auto;
+        }
+    }
+
+    .path-points {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
     }
 }

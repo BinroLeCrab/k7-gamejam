@@ -2,7 +2,17 @@ import * as THREE from 'three/webgpu';
 import Sprite from '../game/objects/Sprite';
 import { webgl } from '../../main';
 import type { K7Color } from '../constant/K7';
-import { DEFAULT_SCALE, DoorDesc, OrbeDesc, PlatformDesc, Vec2 } from '../game/levels/types';
+import {
+    DEFAULT_MOVEMENT,
+    DEFAULT_SCALE,
+    DoorDesc,
+    OrbeDesc,
+    PlatformDesc,
+    PlatformMovement,
+    PlatformType,
+    Vec2,
+} from '../game/levels/types';
+import { createRoute, routePoints, sampleRoute } from '../game/objects/movement';
 
 export type EntityKind = 'platform' | 'orbe' | 'entry' | 'exit';
 
@@ -24,6 +34,10 @@ export interface EntityData {
     position: Vec2;
     scale: number;
     color: K7Color;
+    /** Plateformes uniquement. */
+    type?: PlatformType;
+    /** Plateformes uniquement : conservé même en statique pour pouvoir rebasculer sans perdre le trajet. */
+    movement?: PlatformMovement;
 }
 
 const OUTLINE_COLORS: Record<string, number> = {
@@ -35,6 +49,8 @@ const OUTLINE_COLORS: Record<string, number> = {
     exit: 0xff4dff,
     selected: 0xffd400,
 };
+const PATH_COLOR = 0xff9f1c;
+const HANDLE_SIZE = 0.2;
 
 /** Profondeur par type : les orbes passent devant les portes, devant les plateformes. */
 const KIND_Z: Record<EntityKind, number> = { platform: 0, entry: 0.01, exit: 0.01, orbe: 0.02 };
@@ -43,9 +59,29 @@ export function generateId(kind: EntityKind) {
     return `${kind}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+export const cloneMovement = (m: PlatformMovement): PlatformMovement => ({
+    ...m,
+    path: m.path.map((p) => ({ ...p })),
+});
+
+/** Les 4 côtés d'un rectangle centré, en paires de points pour LineSegments. */
+function rectSegments(cx: number, cy: number, w: number, h: number, z: number) {
+    const c = [
+        [cx - w / 2, cy - h / 2],
+        [cx + w / 2, cy - h / 2],
+        [cx + w / 2, cy + h / 2],
+        [cx - w / 2, cy + h / 2],
+    ];
+    return c.flatMap(([x, y], i) => {
+        const [nx, ny] = c[(i + 1) % 4];
+        return [new THREE.Vector3(x, y, z), new THREE.Vector3(nx, ny, z)];
+    });
+}
+
 /**
- * Un objet du niveau dans l'éditeur : le Sprite du jeu (toujours visible)
- * plus un contour coloré selon sa couleur K7 ou son type de porte.
+ * Un objet du niveau dans l'éditeur : le Sprite du jeu (toujours visible),
+ * un contour coloré selon sa couleur K7 ou son type de porte et, pour une plateforme mobile,
+ * son trajet (ligne, fantômes aux points d'arrêt, poignées quand elle est sélectionnée).
  */
 export default class EditorEntity {
     kind: EntityKind;
@@ -54,62 +90,86 @@ export default class EditorEntity {
     outline: THREE.LineSegments;
     selected = false;
 
+    private pathLines: THREE.LineSegments | null = null;
+    private handles: THREE.Mesh[] = [];
+    private previewing = false;
+
     constructor(kind: EntityKind, data: EntityData) {
         this.kind = kind;
-        this.data = { ...data, position: { ...data.position } };
+        this.data = {
+            ...data,
+            position: { ...data.position },
+            movement: data.movement ? cloneMovement(data.movement) : undefined,
+        };
+        if (kind === 'platform') this.data.type ??= 'static';
         this.sprite = new Sprite({ ...this.data, color: isDoor(kind) ? 'all' : data.color, alwaysVisible: true });
         this.sprite.mesh.position.z = KIND_Z[kind];
 
         // Contour d'un carré unité, mis à l'échelle de l'objet (LineSegments : supporté par WebGPU)
-        const corners = [
-            [-0.5, -0.5],
-            [0.5, -0.5],
-            [0.5, 0.5],
-            [-0.5, 0.5],
-        ];
-        const points = corners.flatMap(([x, y], i) => {
-            const [nx, ny] = corners[(i + 1) % 4];
-            return [new THREE.Vector3(x, y, 0), new THREE.Vector3(nx, ny, 0)];
-        });
-        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        const geometry = new THREE.BufferGeometry().setFromPoints(rectSegments(0, 0, 1, 1, 0));
         this.outline = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ transparent: true, depthTest: false }));
         webgl.scene.add(this.outline);
-        this.updateOutline();
+        this.refresh();
     }
 
     get id() {
         return this.data.id;
     }
 
+    get isMoving() {
+        return this.kind === 'platform' && this.data.type === 'moving' && !!this.data.movement;
+    }
+
     setPosition(x: number, y: number) {
         this.data.position = { x, y };
         this.sprite.setPosition(x, y);
-        this.updateOutline();
+        this.refresh();
     }
 
     setScale(scale: number) {
         this.data.scale = scale;
         this.sprite.setScale(scale);
-        this.updateOutline();
+        this.refresh();
     }
 
     setFrame(atlasName: string, spriteName: string) {
         this.data.atlasName = atlasName;
         this.data.spriteName = spriteName;
         this.sprite.setFrame(atlasName, spriteName);
-        this.updateOutline();
+        this.refresh();
     }
 
     setColor(color: K7Color) {
         if (isDoor(this.kind)) return;
         this.data.color = color;
         this.sprite.color = color;
-        this.updateOutline();
+        this.refresh();
+    }
+
+    setPlatformType(type: PlatformType) {
+        if (this.kind !== 'platform') return;
+        this.data.type = type;
+        if (type === 'moving' && !this.data.movement) this.data.movement = cloneMovement(DEFAULT_MOVEMENT);
+        this.refresh();
+    }
+
+    setMovement(change: Partial<PlatformMovement>) {
+        if (!this.data.movement) return;
+        this.data.movement = cloneMovement({ ...this.data.movement, ...change });
+        this.refresh();
+    }
+
+    /** Déplace un point du trajet (coordonnées relatives au départ). */
+    setPathPoint(index: number, offset: Vec2) {
+        const path = this.data.movement?.path;
+        if (!path?.[index]) return;
+        path[index] = { ...offset };
+        this.refresh();
     }
 
     setSelected(selected: boolean) {
         this.selected = selected;
-        this.updateOutline();
+        this.refresh();
     }
 
     /** Atténue l'objet quand l'aperçu d'un calque K7 ne le concerne pas. */
@@ -118,9 +178,42 @@ export default class EditorEntity {
         (this.outline.material as THREE.Material).opacity = dimmed ? 0.2 : 1;
     }
 
+    /** Aperçu animé : place la plateforme à sa position au temps `time`, ou la remet au départ (null). */
+    preview(time: number | null) {
+        if (time === null || !this.isMoving) {
+            if (!this.previewing) return;
+            this.previewing = false;
+            this.sprite.setPosition(this.data.position.x, this.data.position.y);
+            this.refresh();
+            return;
+        }
+        this.previewing = true;
+        const movement = this.data.movement!;
+        const p = sampleRoute(createRoute(this.data.position, movement), movement, time);
+        this.sprite.setPosition(p.x, p.y);
+        this.updateOutline();
+    }
+
     contains(p: Vec2) {
         const t = this.sprite.getTransform();
         return Math.abs(p.x - t.x) <= t.w / 2 && Math.abs(p.y - t.y) <= t.h / 2;
+    }
+
+    /** Index du point de trajet dont la poignée est sous `p` (plateforme mobile sélectionnée uniquement). */
+    pickHandle(p: Vec2): number {
+        if (!this.selected || !this.isMoving) return -1;
+        const points = routePoints(this.data.position, this.data.movement!).slice(1);
+        for (let i = points.length - 1; i >= 0; i--) {
+            if (Math.abs(p.x - points[i].x) <= HANDLE_SIZE / 2 && Math.abs(p.y - points[i].y) <= HANDLE_SIZE / 2) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private refresh() {
+        this.updateOutline();
+        this.updatePath();
     }
 
     private updateOutline() {
@@ -135,14 +228,73 @@ export default class EditorEntity {
         this.outline.renderOrder = this.selected ? 10 : 1;
     }
 
+    /** Ligne du trajet + fantômes de la plateforme à chaque point + poignées si sélectionnée. */
+    private updatePath() {
+        this.disposePath();
+        if (!this.isMoving) return;
+
+        const movement = this.data.movement!;
+        const points = routePoints(this.data.position, movement);
+        const { w, h } = this.sprite.getTransform();
+        const z = 0.03;
+        const segments: THREE.Vector3[] = [];
+        const chain = movement.mode === 'loop' ? [...points, points[0]] : points;
+        for (let i = 0; i < chain.length - 1; i++) {
+            segments.push(new THREE.Vector3(chain[i].x, chain[i].y, z), new THREE.Vector3(chain[i + 1].x, chain[i + 1].y, z));
+        }
+        points.slice(1).forEach((p) => segments.push(...rectSegments(p.x, p.y, w, h, z)));
+
+        const material = new THREE.LineBasicMaterial({
+            color: PATH_COLOR,
+            transparent: true,
+            opacity: this.selected ? 0.9 : 0.35,
+            depthTest: false,
+        });
+        this.pathLines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(segments), material);
+        this.pathLines.renderOrder = 5;
+        webgl.scene.add(this.pathLines);
+
+        if (!this.selected) return;
+        points.slice(1).forEach((p) => {
+            const handle = new THREE.Mesh(
+                new THREE.PlaneGeometry(HANDLE_SIZE, HANDLE_SIZE),
+                new THREE.MeshBasicMaterial({ color: PATH_COLOR, depthTest: false, transparent: true }),
+            );
+            handle.position.set(p.x, p.y, z + 0.01);
+            handle.renderOrder = 11;
+            webgl.scene.add(handle);
+            this.handles.push(handle);
+        });
+    }
+
+    private disposePath() {
+        if (this.pathLines) {
+            webgl.scene.remove(this.pathLines);
+            this.pathLines.geometry.dispose();
+            (this.pathLines.material as THREE.Material).dispose();
+            this.pathLines = null;
+        }
+        this.handles.forEach((h) => {
+            webgl.scene.remove(h);
+            h.geometry.dispose();
+            (h.material as THREE.Material).dispose();
+        });
+        this.handles = [];
+    }
+
     toDesc(): PlatformDesc | OrbeDesc | DoorDesc {
         const { id, spriteName, atlasName, position, scale, color } = this.data;
         const base = { id, spriteName, atlasName, position: { ...position }, scale: scale ?? DEFAULT_SCALE };
-        return isDoor(this.kind) ? base : { ...base, color };
+        if (isDoor(this.kind)) return base;
+        if (this.kind === 'orbe') return { ...base, color };
+        const platform: PlatformDesc = { ...base, color, type: this.data.type ?? 'static' };
+        if (this.isMoving) platform.movement = cloneMovement(this.data.movement!);
+        return platform;
     }
 
     dispose() {
         this.sprite.dispose();
+        this.disposePath();
         webgl.scene.remove(this.outline);
         this.outline.geometry.dispose();
         (this.outline.material as THREE.Material).dispose();

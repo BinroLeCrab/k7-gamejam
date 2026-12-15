@@ -4,6 +4,17 @@ import type { LevelListItem } from '../EditorApi';
 import AtlasPicker from './AtlasPicker';
 import { button, el } from './dom';
 import { GRID_STEP } from '../EditorViewport';
+import type { PlatformMovement, PlatformType } from '../../game/levels/types';
+
+/** Modification d'un objet depuis l'inspecteur ou le clavier. */
+export interface EntityChange {
+    x?: number;
+    y?: number;
+    scale?: number;
+    color?: K7Color;
+    type?: PlatformType;
+    movement?: Partial<PlatformMovement>;
+}
 
 /** Actions que l'interface déclenche sur l'éditeur. */
 export interface EditorActions {
@@ -17,7 +28,8 @@ export interface EditorActions {
     redo(): void;
     add(kind: 'platform' | 'orbe'): void;
     selectDoor(kind: 'entry' | 'exit'): void;
-    updateEntity(entity: EditorEntity, change: { x?: number; y?: number; scale?: number; color?: K7Color }): void;
+    updateEntity(entity: EditorEntity, change: EntityChange): void;
+    togglePreview(): void;
     setFrame(atlasName: string, spriteName: string): void;
     duplicate(): void;
     remove(): void;
@@ -38,11 +50,15 @@ export default class EditorUI {
     private undoBtn: HTMLButtonElement;
     private redoBtn: HTMLButtonElement;
     private layerButtons = new Map<K7Color, HTMLButtonElement>();
+    private previewBtn: HTMLButtonElement;
 
     constructor(private actions: EditorActions) {
         this.atlasPicker = new AtlasPicker((atlasName, spriteName) => actions.setFrame(atlasName, spriteName));
         this.undoBtn = button('↶ Annuler', actions.undo, { title: 'Ctrl/Cmd + Z' });
         this.redoBtn = button('↷ Rétablir', actions.redo, { title: 'Ctrl/Cmd + Maj + Z' });
+        this.previewBtn = button('⟲ Animer', actions.togglePreview, {
+            title: 'Aperçu du mouvement des plateformes mobiles (P)',
+        });
 
         const topbar = el(
             'header',
@@ -51,6 +67,7 @@ export default class EditorUI {
             this.title,
             this.status,
             el('div', { className: 'spacer' }),
+            this.previewBtn,
             this.undoBtn,
             this.redoBtn,
             button('💾 Sauvegarder', actions.save, { title: 'Ctrl/Cmd + S', className: 'primary' }),
@@ -118,6 +135,7 @@ export default class EditorUI {
                     el('li', {}, 'Flèches : décaler (Maj = 1 unité)'),
                     el('li', {}, 'Suppr : supprimer · Ctrl+D : dupliquer'),
                     el('li', {}, 'Ctrl+Z / Ctrl+Maj+Z · Ctrl+S · Échap'),
+                    el('li', {}, 'P : animer les plateformes mobiles'),
                 ),
             ),
         );
@@ -148,6 +166,11 @@ export default class EditorUI {
     setHistoryState(canUndo: boolean, canRedo: boolean) {
         this.undoBtn.disabled = !canUndo;
         this.redoBtn.disabled = !canRedo;
+    }
+
+    setPreviewState(on: boolean) {
+        this.previewBtn.textContent = on ? '■ Arrêter' : '⟲ Animer';
+        this.previewBtn.classList.toggle('active', on);
     }
 
     setLayerPreview(color: K7Color) {
@@ -229,6 +252,7 @@ export default class EditorUI {
                     return el('label', { className: 'field' }, el('span', {}, 'Couleur K7'), select);
                 })(),
             el('p', { className: 'frame' }, `${data.atlasName} / ${data.spriteName}`),
+            kind === 'platform' && this.renderPlatformFields(entity, number),
             !isDoor(kind) &&
                 el(
                     'div',
@@ -238,5 +262,77 @@ export default class EditorUI {
                 ),
         ];
         this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));
+    }
+
+    /** Type de plateforme et, pour une plateforme mobile, réglages du trajet. */
+    private renderPlatformFields(
+        entity: EditorEntity,
+        number: (label: string, value: number, step: number, apply: (v: number) => void, min?: number) => HTMLElement,
+    ) {
+        const update = (change: EntityChange) => this.actions.updateEntity(entity, change);
+        const select = <T extends string>(label: string, value: T, options: [T, string][], apply: (v: T) => void) => {
+            const s = el('select', {}, ...options.map(([v, l]) => el('option', { value: v, selected: v === value }, l)));
+            s.addEventListener('change', () => apply(s.value as T));
+            return el('label', { className: 'field' }, el('span', {}, label), s);
+        };
+
+        const type = entity.data.type ?? 'static';
+        const section = el(
+            'div',
+            { className: 'platform-fields' },
+            select<PlatformType>('Type', type, [['static', 'Statique'], ['moving', 'Mobile']], (t) => update({ type: t })),
+        );
+        const m = entity.data.movement;
+        if (type !== 'moving' || !m) return section;
+
+        const path = m.path;
+        const setPath = (next: typeof path) => update({ movement: { path: next } });
+        const points = el(
+            'div',
+            { className: 'path-points' },
+            ...path.map((p, i) =>
+                el(
+                    'div',
+                    { className: 'field-row path-point' },
+                    el('span', { className: 'point-index' }, String(i + 1)),
+                    number('ΔX', p.x, GRID_STEP, (x) => setPath(path.map((q, j) => (j === i ? { ...q, x } : q)))),
+                    number('ΔY', p.y, GRID_STEP, (y) => setPath(path.map((q, j) => (j === i ? { ...q, y } : q)))),
+                    button('✕', () => setPath(path.filter((_, j) => j !== i)), {
+                        className: 'danger',
+                        title: 'Retirer ce point',
+                        disabled: path.length <= 1,
+                    }),
+                ),
+            ),
+        );
+
+        section.append(
+            el('h4', {}, 'Mouvement'),
+            el(
+                'div',
+                { className: 'field-row' },
+                number('Vitesse (u/s)', m.speed, 0.1, (speed) => update({ movement: { speed } }), 0.01),
+                number('Délai (s)', m.delay, 0.1, (delay) => update({ movement: { delay } }), 0),
+            ),
+            el(
+                'div',
+                { className: 'field-row' },
+                number('Pause (s)', m.pause, 0.1, (pause) => update({ movement: { pause } }), 0),
+                select('Mode', m.mode, [['pingpong', 'Aller-retour'], ['loop', 'Boucle']], (mode) =>
+                    update({ movement: { mode } }),
+                ),
+            ),
+            select('Accélération', m.ease, [['inOut', 'Douce (inOut)'], ['linear', 'Constante']], (ease) =>
+                update({ movement: { ease } }),
+            ),
+            el('h4', {}, 'Trajet (relatif au départ)'),
+            points,
+            button('+ Point', () => {
+                const last = path[path.length - 1] ?? { x: 0, y: 0 };
+                setPath([...path, { x: last.x + 1, y: last.y }]);
+            }),
+            el('p', { className: 'hint' }, 'Glisse les carrés orange dans la vue pour placer les points.'),
+        );
+        return section;
     }
 }

@@ -11,9 +11,6 @@ export default class Level {
     declare entryDoor: Door;
     declare exitDoor: Door;
 
-    exitDoor!: Door;
-    entryDoor!: Door;
-
     constructor(desc: LevelDesc) {
         this.desc = desc;
     }
@@ -34,13 +31,7 @@ export default class Level {
     }
 
     createPlatforms() {
-        this.desc.platforms.forEach((p) => {
-            if (p.type === 'moving') {
-                this.platforms.push(new MovingPlatform(p.name, p.atlasName, p.position, p.color, p.direction));
-            } else {
-                this.platforms.push(new Sprite(p.name, p.atlasName, p.position, p.color));
-            }
-        });
+        this.platforms = this.desc.platforms.map((p) => (p.type === 'moving' ? new MovingPlatform(p) : new Sprite(p)));
     }
 
     getPlatforms(): (Sprite | MovingPlatform)[] {
