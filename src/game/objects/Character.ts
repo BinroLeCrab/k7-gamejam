@@ -103,41 +103,32 @@ export default class Character extends EventEmitter {
             const previousPlatformY = solid instanceof MovingPlatform
                 ? solid.previousPosition.y
                 : solidTransform.y;
-            // Compare les déplacements relatifs pour détecter les contacts entre deux frames.
-            const platformDeltaY = solidTransform.y - previousPlatformY;
-            const characterDeltaY = this.mesh.position.y - previousPositionY;
-            const relativeDeltaY = characterDeltaY - platformDeltaY;
-            const previousPlayerBottom = previousPositionY - this.height / 2;
-            const currentPlayerBottom = this.mesh.position.y - this.height / 2;
-            const previousPlatformTop = previousPlatformY + solidTransform.h / 2;
-            const currentPlatformTop = solidTransform.y + solidTransform.h / 2;
+            // L'écart des centres permet de suivre le mouvement relatif sans recalculer chaque bord.
+            const halfHeight = (this.height + solidTransform.h) / 2;
+            const previousRelativeY = previousPositionY - previousPlatformY;
+            const currentRelativeY = this.mesh.position.y - solidTransform.y;
+            const relativeDeltaY = currentRelativeY - previousRelativeY;
             const crossedPlatformTop =
-                previousPlayerBottom >= previousPlatformTop &&
-                currentPlayerBottom <= currentPlatformTop;
-            const previousPlayerTop = previousPositionY + this.height / 2;
-            const currentPlayerTop = this.mesh.position.y + this.height / 2;
-            const previousPlatformBottom = previousPlatformY - solidTransform.h / 2;
-            const currentPlatformBottom = solidTransform.y - solidTransform.h / 2;
+                previousRelativeY >= halfHeight &&
+                currentRelativeY <= halfHeight;
             const crossedPlatformBottom =
-                previousPlayerTop <= previousPlatformBottom &&
-                currentPlayerTop >= currentPlatformBottom;
-            const overlappingY = Math.abs(this.mesh.position.y - solidTransform.y) < (this.height + solidTransform.h) / 2;
+                previousRelativeY <= -halfHeight &&
+                currentRelativeY >= -halfHeight;
+            const overlappingY = Math.abs(currentRelativeY) < halfHeight;
 
             if (crossedPlatformTop || (overlappingY && relativeDeltaY < 0)) {
-                this.mesh.position.y = solidTransform.y + solidTransform.h / 2 + this.height / 2;
+                this.mesh.position.y = solidTransform.y + halfHeight;
                 this.grounded = true;
                 if (solid instanceof MovingPlatform) this.groundPlatform = solid;
             } else if (crossedPlatformBottom || (overlappingY && relativeDeltaY > 0)) {
-                this.mesh.position.y = solidTransform.y - solidTransform.h / 2 - this.height / 2;
+                this.mesh.position.y = solidTransform.y - halfHeight;
             } else if (overlappingY) {
-                const penetrationFromTop = currentPlatformTop - currentPlayerBottom;
-                const penetrationFromBottom = currentPlayerTop - currentPlatformBottom;
-                if (penetrationFromTop <= penetrationFromBottom) {
-                    this.mesh.position.y = currentPlatformTop + this.height / 2;
+                if (currentRelativeY >= 0) {
+                    this.mesh.position.y = solidTransform.y + halfHeight;
                     this.grounded = true;
                     if (solid instanceof MovingPlatform) this.groundPlatform = solid;
                 } else {
-                    this.mesh.position.y = currentPlatformBottom - this.height / 2;
+                    this.mesh.position.y = solidTransform.y - halfHeight;
                 }
             } else {
                 continue;
