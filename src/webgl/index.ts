@@ -1,8 +1,10 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { Pane } from 'tweakpane';
 import MainScene from './MainScene';
-import AtlasManager from '../game/atlas/AltasManager';
 import Game from '../game/Game';
+import type LevelEditor from '../editor/LevelEditor';
+
+export type AppMode = 'game' | 'editor';
 
 export default class WebGLApp {
     renderWidth: number;
@@ -13,18 +15,32 @@ export default class WebGLApp {
 
     declare scene: MainScene;
     declare game: Game;
+    declare editor: LevelEditor;
+    mode: AppMode = 'game';
 
     constructor(options = {}) {
         this.renderWidth = window.innerWidth;
         this.renderHeight = window.innerHeight;
     }
 
-    async init() {
+    async init(mode: AppMode = 'game') {
+        this.mode = mode;
         this.renderer = await this.createRenderer();
         this.debugger = this.createDebugger();
         this.scene = this.createMainScene();
-        this.game = new Game();
-        await this.game.init();
+
+        if (mode === 'editor') {
+            // Chargé à la demande : l'éditeur n'alourdit pas le jeu
+            const { default: LevelEditor } = await import('../editor/LevelEditor');
+            this.debugger.hidden = true;
+            this.scene.cameraManager.gameplayEnabled = false;
+            this.editor = new LevelEditor();
+            this.game = this.editor.game;
+            await this.editor.init();
+        } else {
+            this.game = new Game();
+            await this.game.init();
+        }
 
         this.resize();
 
@@ -81,9 +97,12 @@ export default class WebGLApp {
     tickHandler() {
         window.requestAnimationFrame(this.tickHandler.bind(this));
 
-        // this.update();
-        this.game.update();
-        this.scene.cameraManager.update();
+        if (this.mode === 'editor') {
+            this.editor.update();
+        } else {
+            this.game.update();
+            this.scene.cameraManager.update();
+        }
         this.render();
     }
 

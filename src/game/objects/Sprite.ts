@@ -4,7 +4,19 @@ import { texture, uv, vec2 } from 'three/tsl';
 import { webgl } from '../../../main';
 import { K7 } from '../../constant/K7';
 import type { K7Color } from '../../constant/K7';
-import { AABB } from '../levels/types';
+import { AABB, DEFAULT_SCALE, Vec2 } from '../levels/types';
+
+export interface SpriteOptions {
+    id: string;
+    /** Nom de la frame (texture) dans l'atlas. */
+    spriteName: string;
+    atlasName: string;
+    position: Vec2;
+    color?: K7Color;
+    scale?: number;
+    /** Ignore les calques K7 : le sprite reste toujours visible (utilisé par l'éditeur). */
+    alwaysVisible?: boolean;
+}
 
 export default class Sprite {
     declare atlasSize: { w: number; h: number };
@@ -13,32 +25,32 @@ export default class Sprite {
     declare mesh: THREE.Mesh;
     declare private transform: AABB;
 
-    name: string;
+    id: string;
+    spriteName: string;
     atlasName: string;
     color: K7Color;
+    scale: number;
     visible: boolean = true;
+    private listensToLayers = false;
 
-    constructor(name: string, atlasName: string, pos: THREE.Vector2Like, color: K7Color) {
-        this.atlasName = atlasName;
-        this.name = name;
-        this.color = color;
+    constructor(options: SpriteOptions) {
+        this.id = options.id;
+        this.atlasName = options.atlasName;
+        this.spriteName = options.spriteName;
+        this.color = options.color ?? 'all';
+        this.scale = options.scale ?? DEFAULT_SCALE;
         this.transform = { x: 0, y: 0, w: 0, h: 0 };
         this.createSprite();
-        this.mesh.position.set(pos.x, pos.y, 0);
-        this.transform.x = pos.x;
-        this.transform.y = pos.y;
+        this.setPosition(options.position.x, options.position.y);
 
-        if (this.color === 'all') {
+        if (this.color === 'all' || options.alwaysVisible) {
             return;
         }
-        Game.instance?.layerManager.on("layer-changed", (currentLayer: number | null, savedLayer: number | null) => {
-            this.toggleVisibility(currentLayer, savedLayer);
-        });
-
-        this.toggleVisibility(
-            Game.instance?.layerManager.currentLayer ?? null,
-            Game.instance?.layerManager.savedLayer ?? null,
-        );
+        const layerManager = Game.instance?.layerManager;
+        if (!layerManager) return;
+        layerManager.on('layer-changed', this.onLayerChanged);
+        this.listensToLayers = true;
+        this.toggleVisibility(layerManager.currentLayer ?? null, layerManager.savedLayer ?? null);
     }
 
     setPosition(x: number, y: number) {
@@ -47,7 +59,29 @@ export default class Sprite {
         this.transform.y = y;
     }
 
-    toggleVisibility = (currentLayer: number | null, savedLayer: number | null) => {
+    setScale(scale: number) {
+        this.scale = scale;
+        this.mesh.scale.set(scale, scale, 1);
+        this.updateTransformSize();
+    }
+
+    /** Change la frame affichée (et donc la taille du sprite). */
+    setFrame(atlasName: string, spriteName: string) {
+        this.atlasName = atlasName;
+        this.spriteName = spriteName;
+        this.initSizes();
+        this.mesh.geometry.dispose();
+        (this.mesh.material as THREE.Material).dispose();
+        this.mesh.geometry = this.createGeometry();
+        this.mesh.material = this.createMaterial();
+    }
+
+    /** Handler stable (pour pouvoir se désabonner) qui délègue à toggleVisibility, surchargeable. */
+    private onLayerChanged = (currentLayer: number | null, savedLayer: number | null) => {
+        this.toggleVisibility(currentLayer, savedLayer);
+    };
+
+    toggleVisibility(currentLayer: number | null, savedLayer: number | null) {
         if (
             (currentLayer != null && K7[currentLayer] === this.color) ||
             (savedLayer != null && K7[savedLayer] === this.color)
@@ -58,21 +92,32 @@ export default class Sprite {
             this.mesh.visible = false;
             this.visible = false;
         }
-    };
+    }
 
     initSizes() {
-        this.atlasSize = Game.instance!.atlasManager.getMetaDataFromAtlas(this.atlasName).size;
-        this.frameSize = Game!.instance!.atlasManager.getObjectFromAtlas(this.atlasName, this.name)!.frame;
-        this.transform.w = this.frameSize.w / Game.instance!.ppu;
-        this.transform.h = this.frameSize.h / Game.instance!.ppu;
-        this.texture = Game.instance!.atlasManager.items[this.atlasName].texture;
+        const atlasManager = Game.instance!.atlasManager;
+        const frame = atlasManager.getObjectFromAtlas(this.atlasName, this.spriteName);
+        if (!frame) {
+            throw new Error(`Frame « ${this.spriteName} » introuvable dans l'atlas « ${this.atlasName} »`);
+        }
+        this.atlasSize = atlasManager.getMetaDataFromAtlas(this.atlasName).size;
+        this.frameSize = frame.frame;
+        this.texture = atlasManager.items[this.atlasName].texture;
+        this.updateTransformSize();
+    }
+
+    private updateTransformSize() {
+        const ppu = Game.instance!.ppu;
+        this.transform.w = (this.frameSize.w / ppu) * this.scale;
+        this.transform.h = (this.frameSize.h / ppu) * this.scale;
     }
 
     createSprite() {
         this.initSizes();
         this.mesh = new THREE.Mesh(this.createGeometry(), this.createMaterial());
+        this.mesh.scale.set(this.scale, this.scale, 1);
+        this.mesh.userData.sprite = this;
         webgl.scene.add(this.mesh);
-        // this.mesh.lookAt(webgl.scene.cameraManager.camera.position);
     }
 
     createGeometry() {
@@ -105,6 +150,16 @@ export default class Sprite {
         return this.transform;
     }
 
-    update() {
+    /** Retire le sprite de la scène et libère ses ressources GPU et ses abonnements. */
+    dispose() {
+        if (this.listensToLayers) {
+            Game.instance?.layerManager?.off('layer-changed', this.onLayerChanged);
+            this.listensToLayers = false;
+        }
+        webgl.scene.remove(this.mesh);
+        this.mesh.geometry.dispose();
+        (this.mesh.material as THREE.Material).dispose();
+    }
+update() {
     }
 }

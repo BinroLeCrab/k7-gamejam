@@ -1,11 +1,8 @@
 import AtlasManager from './atlas/AltasManager';
 import LayerManager from "./LayerManager";
 import PlayerController from "./PlayerController";
-import Level from './levels/Level';
 import Character from './objects/Character';
-import { webgl } from '../../main';
 import Time from '../utils/Time';
-import { level0Desc } from './levels/0/description';
 import { LevelManager } from './levels/LevelManager';
 
 export default class Game {

@@ -1,20 +1,15 @@
-import * as THREE from 'three/webgpu';
-import { webgl } from '../../../main';
-import Game from '../Game';
-import { texture, uv, vec2 } from 'three/tsl';
-import { AABB, DoorDesc, LevelDesc } from './types';
+import { AABB, LevelDesc } from './types';
 import Sprite from '../objects/Sprite';
 import Door from '../objects/Door';
 import Orbe from '../objects/Orbe';
 import MovingPlatform from '../objects/MovingPlatform';
 
-type Bounds = { l: number; r: number; t: number; b: number };
-
 export default class Level {
     desc: LevelDesc;
     platforms: (Sprite | MovingPlatform)[] = [];
-    doors: Door[] = [];
     orbes: Orbe[] = [];
+    declare entryDoor: Door;
+    declare exitDoor: Door;
 
     exitDoor!: Door;
     entryDoor!: Door;
@@ -23,6 +18,11 @@ export default class Level {
         this.desc = desc;
     }
 
+    get name() {
+        return this.desc.name;
+    }
+
+    /** Crée les objets du niveau à partir de sa description. Peut être rappelé après destroyLevel(). */
     createLevel() {
         this.createPlatforms();
         this.createDoors();
@@ -30,9 +30,7 @@ export default class Level {
     }
 
     createOrbes() {
-        this.desc.orbes?.forEach((o) => {
-            this.orbes.push(new Orbe(o.name, o.atlasName, o.position, o.color));
-        });
+        this.orbes = this.desc.orbes.map((o) => new Orbe(o));
     }
 
     createPlatforms() {
@@ -51,14 +49,12 @@ export default class Level {
     }
 
     createDoors() {
-        this.exitDoor = new Door(this.desc.exit.name, this.desc.exit.atlasName, this.desc.exit.position);
-        this.entryDoor = new Door(this.desc.entry.name, this.desc.entry.atlasName, this.desc.entry.position)
+        this.entryDoor = new Door(this.desc.entry);
+        this.exitDoor = new Door(this.desc.exit);
     }
 
     getPlatformTransforms(): AABB[] {
-        return this.platforms
-            .filter((p) => p.visible)
-            .map((p) => p.getTransform());
+        return this.platforms.filter((p) => p.visible).map((p) => p.getTransform());
     }
 
     getExitDoorTransform(): AABB {
@@ -74,12 +70,11 @@ export default class Level {
         return this.entryDoor.getTransform();
     }
 
+    /** Retire tous les objets de la scène. La description est conservée pour recréer le niveau. */
     destroyLevel() {
-        //we keep references in case we need to recreate the level.
-        this.platforms.forEach((p) => {
-            webgl.scene.remove(p.mesh);
-        });
-        webgl.scene.remove(this.exitDoor.mesh, this.entryDoor.mesh);
+        [...this.platforms, ...this.orbes, this.entryDoor, this.exitDoor].forEach((s) => s?.dispose());
+        this.platforms = [];
+        this.orbes = [];
     }
 
     update() {

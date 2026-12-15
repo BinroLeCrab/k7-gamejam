@@ -6,7 +6,7 @@ body {
     padding: 0;
 }
 
-canvas {
+body > canvas {
     display: block;
     position: fixed;
     top: 0;

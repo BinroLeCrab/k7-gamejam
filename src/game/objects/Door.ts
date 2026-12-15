@@ -1,9 +1,9 @@
-import Sprite from "./Sprite";
-import * as THREE from 'three/webgpu'
+import Sprite from './Sprite';
+import { DoorDesc } from '../levels/types';
 
+/** Porte d'entrée ou de sortie : toujours visible, sans couleur. */
 export default class Door extends Sprite {
-  constructor(name: string, atlasName: string, pos: THREE.Vector2Like) {
-    super(name, atlasName, pos, 'all')
-
-  }
-};
+    constructor(desc: DoorDesc, options: { alwaysVisible?: boolean } = {}) {
+        super({ ...desc, ...options, color: 'all' });
+    }
+}

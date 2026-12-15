@@ -1,32 +1,30 @@
-import * as THREE from 'three/webgpu';
-import Sprite from "./Sprite";
-import { K7, K7Color } from '../../constant/K7';
+import Sprite from './Sprite';
+import { K7 } from '../../constant/K7';
 import Game from '../Game';
+import { OrbeDesc } from '../levels/types';
 
 export default class Orbe extends Sprite {
-
     hasBeenCollected: boolean = false;
 
-    constructor(name: string, atlasName: string, pos: THREE.Vector2Like, color: K7Color) {
-        super(name, atlasName, pos, color);
+    constructor(desc: OrbeDesc, options: { alwaysVisible?: boolean } = {}) {
+        super({ ...desc, ...options });
     }
 
-    toggleVisibility = (currentLayer: number | null, savedLayer: number | null) => {
-
+    toggleVisibility(currentLayer: number | null, savedLayer: number | null) {
         if (this.hasBeenCollected) {
-            // console.warn(`Orbe ${this.name} deja collecté`);
             return;
         }
 
-        if (currentLayer != null && K7[currentLayer] === this.color
-            || savedLayer != null && K7[savedLayer] === this.color) {
+        if (
+            (currentLayer != null && K7[currentLayer] === this.color) ||
+            (savedLayer != null && K7[savedLayer] === this.color)
+        ) {
             this.mesh.visible = true;
             this.visible = true;
         } else {
             this.mesh.visible = false;
             this.visible = false;
         }
-
     }
 
     collect() {
@@ -35,6 +33,6 @@ export default class Orbe extends Sprite {
 
         Game.instance?.playerController.inventory.addOrbe(this);
         this.hasBeenCollected = true;
-        console.log(`Orbe ${this.name} collected!`);
+        console.log(`Orbe ${this.id} collected!`);
     }
 }

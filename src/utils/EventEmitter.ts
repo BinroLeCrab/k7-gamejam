@@ -52,11 +52,29 @@ export class EventEmitter {
         return this;
     }
 
-    off(_names: string) {
+    /**
+     * Retire les callbacks d'un événement.
+     * Avec `callback`, ne retire que ce callback (dans tous les namespaces) ;
+     * sans, retire tous les callbacks de l'événement.
+     */
+    off(_names: string, callback?: Function) {
         // Errors
         if (typeof _names === "undefined" || _names === "") {
             console.warn("wrong name");
             return false;
+        }
+
+        if (callback) {
+            this.resolveNames(_names).forEach((_name) => {
+                const name = this.resolveName(_name);
+                for (const namespace in this.callbacks) {
+                    const list = this.callbacks[namespace]?.[name.value];
+                    if (!(list instanceof Array)) continue;
+                    const index = list.indexOf(callback);
+                    if (index !== -1) list.splice(index, 1);
+                }
+            });
+            return this;
         }
 
         // Resolve names

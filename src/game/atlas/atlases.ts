@@ -5,7 +5,7 @@ import { AtlasResource } from './types';
 export const atlases: AtlasResource[] = [
     {
         name: 'testAtlas',
-        resourcePath: 'textures/atlases/export.png',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/export.png`,
         atlasData: testAtlas,
     },
 ];

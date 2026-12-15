@@ -22,13 +22,13 @@ export default class Inventory {
     }
 
     removeOrbe(orbe: Orbe) {
-        this.orbes = this.orbes.filter(o => o.name !== orbe.name);
+        this.orbes = this.orbes.filter(o => o.id !== orbe.id);
 
         this.updateUI();
     }
 
     hasOrbe(orbe: Orbe): boolean {
-        return this.orbes.some(o => o.name === orbe.name);
+        return this.orbes.some(o => o.id === orbe.id);
     }
 
     reset() {

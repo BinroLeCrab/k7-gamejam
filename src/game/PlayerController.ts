@@ -47,8 +47,13 @@ export default class PlayerController {
     };
 
     moveCharacterToEntry(level: Level) {
-        const entryPos = level.getEntryDoorTransform();
-        this.characters[0].mesh.position.set(entryPos.x, entryPos.y);
+        this.characters.forEach((character) => this.respawn(character, level));
+    }
+
+    /** Fait réapparaître le personnage sur la porte d'entrée du niveau courant. */
+    respawn(character: Character, level = Game.instance?.levelManager.currentLevel) {
+        const entry = level?.getEntryDoorTransform();
+        character.spawnAt(entry?.x ?? 0, entry?.y ?? 0);
     }
 
     private setKey(key: string, pressed: boolean) {
@@ -82,7 +87,7 @@ export default class PlayerController {
             character.jumpPressed = this.keys.space;
 
             if (this.DEV_respawnCharacter && character.mesh.position.y < -10) {
-                character.resetPosition();
+                this.respawn(character);
             }
         }
     }

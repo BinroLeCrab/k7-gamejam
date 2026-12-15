@@ -159,10 +159,12 @@ export default class Character extends EventEmitter {
         return { x: this.mesh.position.x, y: this.mesh.position.y, w: this.width, h: this.height };
     }
 
-    resetPosition() {
-        this.mesh.position.set(0, 0, 0);
+    /** Place le personnage (ex. sur la porte d'entrée) et remet sa vitesse à zéro. */
+    spawnAt(x: number, y: number) {
+        this.mesh.position.set(x, y, 0);
         this.velocityX = 0;
         this.velocityY = 0;
+        this.grounded = false;
         this.groundPlatform = null;
     }
 

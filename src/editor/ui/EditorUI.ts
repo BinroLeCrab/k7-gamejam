@@ -1,0 +1,242 @@
+import { K7, K7Color } from '../../constant/K7';
+import EditorEntity, { EntityKind, KIND_LABELS, isDoor } from '../EditorEntity';
+import type { LevelListItem } from '../EditorApi';
+import AtlasPicker from './AtlasPicker';
+import { button, el } from './dom';
+import { GRID_STEP } from '../EditorViewport';
+
+/** Actions que l'interface déclenche sur l'éditeur. */
+export interface EditorActions {
+    openLevel(name: string): void;
+    createLevel(): void;
+    renameLevel(): void;
+    moveLevel(name: string, delta: -1 | 1): void;
+    save(): void;
+    test(): void;
+    undo(): void;
+    redo(): void;
+    add(kind: 'platform' | 'orbe'): void;
+    selectDoor(kind: 'entry' | 'exit'): void;
+    updateEntity(entity: EditorEntity, change: { x?: number; y?: number; scale?: number; color?: K7Color }): void;
+    setFrame(atlasName: string, spriteName: string): void;
+    duplicate(): void;
+    remove(): void;
+    setLayerPreview(color: K7Color): void;
+}
+
+export const LAYER_COLORS: K7Color[] = ['all', ...K7];
+const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', red: 'Rouge', green: 'Vert', blue: 'Bleu' };
+
+export default class EditorUI {
+    root: HTMLElement;
+    atlasPicker: AtlasPicker;
+
+    private levelList = el('ul', { className: 'level-list' });
+    private title = el('strong', { className: 'level-title' });
+    private status = el('span', { className: 'status' });
+    private inspector = el('div', { className: 'inspector' });
+    private undoBtn: HTMLButtonElement;
+    private redoBtn: HTMLButtonElement;
+    private layerButtons = new Map<K7Color, HTMLButtonElement>();
+
+    constructor(private actions: EditorActions) {
+        this.atlasPicker = new AtlasPicker((atlasName, spriteName) => actions.setFrame(atlasName, spriteName));
+        this.undoBtn = button('↶ Annuler', actions.undo, { title: 'Ctrl/Cmd + Z' });
+        this.redoBtn = button('↷ Rétablir', actions.redo, { title: 'Ctrl/Cmd + Maj + Z' });
+
+        const topbar = el(
+            'header',
+            { className: 'editor-topbar' },
+            el('a', { href: '/', className: 'back', title: 'Retour au jeu' }, '← Jeu'),
+            this.title,
+            this.status,
+            el('div', { className: 'spacer' }),
+            this.undoBtn,
+            this.redoBtn,
+            button('💾 Sauvegarder', actions.save, { title: 'Ctrl/Cmd + S', className: 'primary' }),
+            button('▶ Tester', actions.test, { title: 'Sauvegarde puis ouvre le jeu sur ce niveau' }),
+        );
+
+        const layers = el('div', { className: 'button-row' });
+        for (const color of LAYER_COLORS) {
+            const b = button(COLOR_LABELS[color], () => actions.setLayerPreview(color), {
+                className: `color-${color}`,
+            });
+            this.layerButtons.set(color, b);
+            layers.append(b);
+        }
+
+        const left = el(
+            'aside',
+            { className: 'editor-panel left' },
+            el(
+                'section',
+                { className: 'panel-section' },
+                el('h3', {}, 'Niveaux'),
+                this.levelList,
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('+ Nouveau', actions.createLevel),
+                    button('Renommer', actions.renameLevel),
+                ),
+            ),
+            el(
+                'section',
+                { className: 'panel-section' },
+                el('h3', {}, 'Ajouter'),
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('▭ Plateforme', () => actions.add('platform')),
+                    button('● Orbe', () => actions.add('orbe')),
+                ),
+                el('h3', {}, 'Portes'),
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('Entrée', () => actions.selectDoor('entry'), { className: 'door-entry' }),
+                    button('Sortie', () => actions.selectDoor('exit'), { className: 'door-exit' }),
+                ),
+            ),
+            el(
+                'section',
+                { className: 'panel-section' },
+                el('h3', {}, 'Aperçu des calques'),
+                layers,
+            ),
+            el(
+                'section',
+                { className: 'panel-section help' },
+                el('h3', {}, 'Raccourcis'),
+                el(
+                    'ul',
+                    {},
+                    el('li', {}, 'Glisser un objet : déplacer (magnétisme ' + GRID_STEP + ', Maj = libre)'),
+                    el('li', {}, 'Glisser le vide / clic droit : déplacer la vue'),
+                    el('li', {}, 'Molette : zoom'),
+                    el('li', {}, 'Flèches : décaler (Maj = 1 unité)'),
+                    el('li', {}, 'Suppr : supprimer · Ctrl+D : dupliquer'),
+                    el('li', {}, 'Ctrl+Z / Ctrl+Maj+Z · Ctrl+S · Échap'),
+                ),
+            ),
+        );
+
+        const right = el(
+            'aside',
+            { className: 'editor-panel right' },
+            el('section', { className: 'panel-section' }, el('h3', {}, 'Objet sélectionné'), this.inspector),
+            this.atlasPicker.root,
+        );
+
+        this.root = el('div', { id: 'editor' }, topbar, left, right);
+        document.body.append(this.root);
+        this.renderInspector(null);
+    }
+
+    setTitle(name: string, dirty: boolean) {
+        this.title.textContent = (dirty ? '● ' : '') + name;
+        this.title.title = dirty ? 'Modifications non sauvegardées' : '';
+        document.title = `${dirty ? '● ' : ''}${name} · Éditeur K7`;
+    }
+
+    setStatus(message: string, type: 'info' | 'success' | 'error' = 'info') {
+        this.status.textContent = message;
+        this.status.className = `status ${type}`;
+    }
+
+    setHistoryState(canUndo: boolean, canRedo: boolean) {
+        this.undoBtn.disabled = !canUndo;
+        this.redoBtn.disabled = !canRedo;
+    }
+
+    setLayerPreview(color: K7Color) {
+        this.layerButtons.forEach((b, c) => b.classList.toggle('active', c === color));
+    }
+
+    renderLevels(levels: LevelListItem[], current: string | null) {
+        this.levelList.replaceChildren(
+            ...levels.map((level, i) => {
+                const item = el(
+                    'li',
+                    { className: level.name === current ? 'active' : '' },
+                    el(
+                        'button',
+                        {
+                            className: 'level-name',
+                            title: level.listed ? '' : "Absent de levels.ts : il sera ajouté à la sauvegarde",
+                        },
+                        level.name + (level.listed ? '' : ' (non listé)'),
+                    ),
+                    button('↑', () => this.actions.moveLevel(level.name, -1), {
+                        disabled: !level.listed || i === 0,
+                        title: 'Jouer plus tôt',
+                    }),
+                    button('↓', () => this.actions.moveLevel(level.name, 1), {
+                        disabled: !level.listed || !levels[i + 1]?.listed,
+                        title: 'Jouer plus tard',
+                    }),
+                );
+                item.querySelector('.level-name')!.addEventListener('click', () => this.actions.openLevel(level.name));
+                return item;
+            }),
+        );
+    }
+
+    /** Affiche les propriétés de l'objet sélectionné. Appelé aussi pendant un déplacement. */
+    renderInspector(entity: EditorEntity | null) {
+        this.atlasPicker.setCurrent(entity ? { atlasName: entity.data.atlasName, spriteName: entity.data.spriteName } : null);
+
+        if (!entity) {
+            this.inspector.replaceChildren(
+                el('p', { className: 'hint' }, 'Clique sur un objet, ou ajoute-en un depuis le panneau de gauche.'),
+            );
+            return;
+        }
+
+        const number = (label: string, value: number, step: number, apply: (v: number) => void, min?: number) => {
+            const input = el('input', { type: 'number', step: String(step), value: String(value) });
+            if (min !== undefined) input.min = String(min);
+            input.addEventListener('change', () => {
+                const v = parseFloat(input.value);
+                if (Number.isFinite(v) && (min === undefined || v >= min)) apply(v);
+                else input.value = String(value);
+            });
+            return el('label', { className: 'field' }, el('span', {}, label), input);
+        };
+
+        const { data, kind } = entity;
+        const fields: (HTMLElement | false)[] = [
+            el('p', { className: `kind kind-${kind}` }, KIND_LABELS[kind as EntityKind]),
+            el('p', { className: 'id' }, data.id),
+            el(
+                'div',
+                { className: 'field-row' },
+                number('X', data.position.x, GRID_STEP, (x) => this.actions.updateEntity(entity, { x })),
+                number('Y', data.position.y, GRID_STEP, (y) => this.actions.updateEntity(entity, { y })),
+            ),
+            number('Échelle', data.scale, 0.05, (scale) => this.actions.updateEntity(entity, { scale }), 0.01),
+            !isDoor(kind) &&
+                (() => {
+                    const select = el(
+                        'select',
+                        {},
+                        ...LAYER_COLORS.map((c) => el('option', { value: c, selected: c === data.color }, COLOR_LABELS[c])),
+                    );
+                    select.addEventListener('change', () =>
+                        this.actions.updateEntity(entity, { color: select.value as K7Color }),
+                    );
+                    return el('label', { className: 'field' }, el('span', {}, 'Couleur K7'), select);
+                })(),
+            el('p', { className: 'frame' }, `${data.atlasName} / ${data.spriteName}`),
+            !isDoor(kind) &&
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('Dupliquer', this.actions.duplicate),
+                    button('Supprimer', this.actions.remove, { className: 'danger' }),
+                ),
+        ];
+        this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));
+    }
+}

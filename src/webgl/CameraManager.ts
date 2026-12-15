@@ -29,6 +29,8 @@ export default class CameraManager {
     isZoomedOut = false;
     cameraZoomOut = 0.3;
     cameraZoomIn = 1;
+    /** false dans l'éditeur : la caméra ne suit pas le personnage et ignore le bouton caméra. */
+    gameplayEnabled = true;
 
     constructor(options: CameraManagerOptions) {
         this.renderer = options.renderer;
@@ -95,6 +97,7 @@ export default class CameraManager {
     setupEventListeners() {
         this.controls.addEventListener('change', this.controlsChangeHandler.bind(this));
         inputManager.on('change-camera', () => {
+            if (!this.gameplayEnabled) return;
             gsap.to(this.camera, {
                 zoom: this.isZoomedOut ? this.cameraZoomIn : this.cameraZoomOut,
                 onUpdate: this.cameraChangedHandler,
@@ -109,6 +112,7 @@ export default class CameraManager {
     }
 
     update() {
+        if (!this.gameplayEnabled) return;
         const char = Game.instance!.character;
         if (!char) return;
 
