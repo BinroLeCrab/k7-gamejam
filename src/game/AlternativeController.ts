@@ -35,7 +35,7 @@ export class AlternativeController {
 
     onMessage = (e: any) => {
         console.log(`Message from ${e.name} on slot ${e.slot}:`, e);
-        (document.getElementById("response") as HTMLElement).textContent = `${e.data.R}`;
+        (document.getElementById("response") as HTMLElement).textContent = `${e.data["R"]}`;
     }
 
 }
