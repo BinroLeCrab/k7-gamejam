@@ -13,6 +13,7 @@ export default class MovingPlatform extends Sprite {
 
     velocityX = 0;
     velocityY = 0;
+    readonly previousPosition = new THREE.Vector2();
 
     private startPosition = 0;
     private progress = 0;
@@ -24,15 +25,17 @@ export default class MovingPlatform extends Sprite {
 
         this.direction = direction;
         this.startPosition = direction === "horizontal" ? pos.x : pos.y;
+        this.previousPosition.set(pos.x, pos.y);
         this.delayRemaining = this.delay;
     }
 
     update() {
         // Convertit le delta en secondes et le limite pour éviter les grands sauts après un ralentissement.
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
-        // Choisit l'axe du déplacement et garde la position précédente pour calculer la vitesse.
+        // Choisit l'axe du déplacement et garde la position précédente pour calculer vitesse et collisions.
         const axis = this.direction === "horizontal" ? "x" : "y";
-        const previousPosition = this.mesh.position[axis];
+        this.previousPosition.set(this.mesh.position.x, this.mesh.position.y);
+        const previousAxisPosition = this.previousPosition[axis];
         let movementDt = dt;
 
         // Attend le délai initial; si celui-ci se termine pendant cette frame, utilise le temps restant.
@@ -62,7 +65,7 @@ export default class MovingPlatform extends Sprite {
         }
 
         // Met à jour la vitesse sur l'axe actif, puis synchronise la boîte de collision.
-        const velocity = dt > 0 ? (this.mesh.position[axis] - previousPosition) / dt : 0;
+        const velocity = dt > 0 ? (this.mesh.position[axis] - previousAxisPosition) / dt : 0;
         this.velocityX = axis === "x" ? velocity : 0;
         this.velocityY = axis === "y" ? velocity : 0;
         this.updateTransform();

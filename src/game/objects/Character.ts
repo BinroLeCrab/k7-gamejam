@@ -52,9 +52,9 @@ export default class Character extends EventEmitter {
         if (!Game.instance!.isPlaying) return;
         // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
+        const previousPositionY = this.mesh.position.y;
 
         const level = Game.instance!.levelManager.currentLevel;
-        // const solids: AABB[] = level ? level.getPlatformTransforms() : [];
         const solids: (Sprite | MovingPlatform)[] = level ? level.getPlatforms() : [];
         const collectibles: Orbe[] = level ? level.getOrbes() : [];
         const supportPlatform = this.groundPlatform && solids.includes(this.groundPlatform)
@@ -78,6 +78,7 @@ export default class Character extends EventEmitter {
 
         for (const solid of solids) {
             const solidTransform = solid.getTransform();
+            if (solid === supportPlatform) continue;
             if (!overlaps(this.box, solidTransform)) continue;
             if (this.velocityX > 0) this.mesh.position.x = solidTransform.x - solidTransform.w / 2 - this.width / 2;
             else if (this.velocityX < 0) this.mesh.position.x = solidTransform.x + solidTransform.w / 2 + this.width / 2;
@@ -96,14 +97,52 @@ export default class Character extends EventEmitter {
 
         for (const solid of solids) {
             const solidTransform = solid.getTransform();
-            if (!overlaps(this.box, solidTransform)) continue;
-            if (this.velocityY < 0) {
+            const overlapsX = Math.abs(this.mesh.position.x - solidTransform.x) < (this.width + solidTransform.w) / 2;
+            if (!overlapsX) continue;
+
+            const previousPlatformY = solid instanceof MovingPlatform
+                ? solid.previousPosition.y
+                : solidTransform.y;
+            // Compare les déplacements relatifs pour détecter les contacts entre deux frames.
+            const platformDeltaY = solidTransform.y - previousPlatformY;
+            const characterDeltaY = this.mesh.position.y - previousPositionY;
+            const relativeDeltaY = characterDeltaY - platformDeltaY;
+            const previousPlayerBottom = previousPositionY - this.height / 2;
+            const currentPlayerBottom = this.mesh.position.y - this.height / 2;
+            const previousPlatformTop = previousPlatformY + solidTransform.h / 2;
+            const currentPlatformTop = solidTransform.y + solidTransform.h / 2;
+            const crossedPlatformTop =
+                previousPlayerBottom >= previousPlatformTop &&
+                currentPlayerBottom <= currentPlatformTop;
+            const previousPlayerTop = previousPositionY + this.height / 2;
+            const currentPlayerTop = this.mesh.position.y + this.height / 2;
+            const previousPlatformBottom = previousPlatformY - solidTransform.h / 2;
+            const currentPlatformBottom = solidTransform.y - solidTransform.h / 2;
+            const crossedPlatformBottom =
+                previousPlayerTop <= previousPlatformBottom &&
+                currentPlayerTop >= currentPlatformBottom;
+            const overlappingY = Math.abs(this.mesh.position.y - solidTransform.y) < (this.height + solidTransform.h) / 2;
+
+            if (crossedPlatformTop || (overlappingY && relativeDeltaY < 0)) {
                 this.mesh.position.y = solidTransform.y + solidTransform.h / 2 + this.height / 2;
                 this.grounded = true;
                 if (solid instanceof MovingPlatform) this.groundPlatform = solid;
-            } else if (this.velocityY > 0) {
+            } else if (crossedPlatformBottom || (overlappingY && relativeDeltaY > 0)) {
                 this.mesh.position.y = solidTransform.y - solidTransform.h / 2 - this.height / 2;
+            } else if (overlappingY) {
+                const penetrationFromTop = currentPlatformTop - currentPlayerBottom;
+                const penetrationFromBottom = currentPlayerTop - currentPlatformBottom;
+                if (penetrationFromTop <= penetrationFromBottom) {
+                    this.mesh.position.y = currentPlatformTop + this.height / 2;
+                    this.grounded = true;
+                    if (solid instanceof MovingPlatform) this.groundPlatform = solid;
+                } else {
+                    this.mesh.position.y = currentPlatformBottom - this.height / 2;
+                }
+            } else {
+                continue;
             }
+
             this.velocityY = 0;
         }
         this.updateExitCollision()
