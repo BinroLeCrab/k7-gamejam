@@ -8,6 +8,14 @@ import MovingPlatform from './MovingPlatform';
 import Sprite from './Sprite';
 import { EventEmitter } from '../../utils/EventEmitter';
 
+/** Tolérance de contact, en unités monde. */
+const COLLISION_EPSILON = 1e-4;
+
+/** Position du solide au début de la frame (les plateformes mobiles ont déjà bougé quand le personnage se met à jour). */
+function previousSolidPosition(solid: Sprite | MovingPlatform) {
+    return solid instanceof MovingPlatform ? solid.previousPosition : solid.getTransform();
+}
+
 export default class Character extends EventEmitter {
     maxSpeed = 5;
     damping = 10;
@@ -52,7 +60,8 @@ export default class Character extends EventEmitter {
         if (!Game.instance!.isPlaying) return;
         // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
-        const previousPositionY = this.mesh.position.y;
+        const previousX = this.mesh.position.x;
+        const previousY = this.mesh.position.y;
 
         const level = Game.instance!.levelManager.currentLevel;
         const solids: (Sprite | MovingPlatform)[] = level ? level.getPlatforms() : [];
@@ -68,6 +77,11 @@ export default class Character extends EventEmitter {
             collectible.collect();
         }
 
+        // Les collisions sont classées d'après la position relative à la frame précédente
+        // (le joueur venait-il du côté, du dessus ou du dessous ?), ce qui marche aussi quand
+        // c'est la plateforme qui bouge. COLLISION_EPSILON absorbe les erreurs d'arrondi :
+        // un joueur posé pile au contact n'est pas considéré comme en collision.
+
         // --- Axe X ---
         const targetVelocity = this.inputX * this.maxSpeed;
         this.velocityX = MathUtils.damp(this.velocityX, targetVelocity, this.damping, dt);
@@ -77,12 +91,21 @@ export default class Character extends EventEmitter {
         this.mesh.position.x += (this.velocityX + platformVelocityX) * dt;
 
         for (const solid of solids) {
-            const solidTransform = solid.getTransform();
-            if (solid === supportPlatform) continue;
-            if (!overlaps(this.box, solidTransform)) continue;
-            if (this.velocityX > 0) this.mesh.position.x = solidTransform.x - solidTransform.w / 2 - this.width / 2;
-            else if (this.velocityX < 0) this.mesh.position.x = solidTransform.x + solidTransform.w / 2 + this.width / 2;
-            this.velocityX = 0;
+            const t = solid.getTransform();
+            const halfW = (this.width + t.w) / 2;
+            const halfH = (this.height + t.h) / 2;
+            if (!this.penetrates(t, halfW, halfH)) continue;
+
+            // Contact latéral seulement si le joueur était à côté de la plateforme à la frame précédente ;
+            // sinon il était au-dessus ou en dessous, et c'est l'axe Y qui résout.
+            const prev = previousSolidPosition(solid);
+            const previousRelativeX = previousX - prev.x;
+            if (Math.abs(previousRelativeX) < halfW - COLLISION_EPSILON) continue;
+
+            const side = previousRelativeX >= 0 ? 1 : -1;
+            this.mesh.position.x = t.x + side * halfW;
+            // On n'annule la vitesse que si le joueur avançait vers la plateforme
+            if (Math.sign(this.velocityX) === -side) this.velocityX = 0;
         }
 
         // --- Axe Y ---
@@ -96,45 +119,29 @@ export default class Character extends EventEmitter {
         this.groundPlatform = null;
 
         for (const solid of solids) {
-            const solidTransform = solid.getTransform();
-            const overlapsX = Math.abs(this.mesh.position.x - solidTransform.x) < (this.width + solidTransform.w) / 2;
-            if (!overlapsX) continue;
+            const t = solid.getTransform();
+            const halfW = (this.width + t.w) / 2;
+            const halfH = (this.height + t.h) / 2;
+            if (!this.penetrates(t, halfW, halfH)) continue;
 
-            const previousPlatformY = solid instanceof MovingPlatform
-                ? solid.previousPosition.y
-                : solidTransform.y;
-            // L'écart des centres permet de suivre le mouvement relatif sans recalculer chaque bord.
-            const halfHeight = (this.height + solidTransform.h) / 2;
-            const previousRelativeY = previousPositionY - previousPlatformY;
-            const currentRelativeY = this.mesh.position.y - solidTransform.y;
-            const relativeDeltaY = currentRelativeY - previousRelativeY;
-            const crossedPlatformTop =
-                previousRelativeY >= halfHeight &&
-                currentRelativeY <= halfHeight;
-            const crossedPlatformBottom =
-                previousRelativeY <= -halfHeight &&
-                currentRelativeY >= -halfHeight;
-            const overlappingY = Math.abs(currentRelativeY) < halfHeight;
+            const prev = previousSolidPosition(solid);
+            const previousRelativeY = previousY - prev.y;
 
-            if (crossedPlatformTop || (overlappingY && relativeDeltaY < 0)) {
-                this.mesh.position.y = solidTransform.y + halfHeight;
+            if (previousRelativeY >= halfH - COLLISION_EPSILON) {
+                // venait du dessus : atterrit
+                this.mesh.position.y = t.y + halfH;
+                this.velocityY = 0;
                 this.grounded = true;
                 if (solid instanceof MovingPlatform) this.groundPlatform = solid;
-            } else if (crossedPlatformBottom || (overlappingY && relativeDeltaY > 0)) {
-                this.mesh.position.y = solidTransform.y - halfHeight;
-            } else if (overlappingY) {
-                if (currentRelativeY >= 0) {
-                    this.mesh.position.y = solidTransform.y + halfHeight;
-                    this.grounded = true;
-                    if (solid instanceof MovingPlatform) this.groundPlatform = solid;
-                } else {
-                    this.mesh.position.y = solidTransform.y - halfHeight;
-                }
+            } else if (previousRelativeY <= -halfH + COLLISION_EPSILON) {
+                // venait du dessous : se cogne la tête
+                this.mesh.position.y = t.y - halfH;
+                if (this.velocityY > 0) this.velocityY = 0;
             } else {
-                continue;
+                // déjà à la même hauteur (ex. plateforme mobile en diagonale) : on sort par le côté le plus proche
+                const side = this.mesh.position.x >= t.x ? 1 : -1;
+                this.mesh.position.x = t.x + side * halfW;
             }
-
-            this.velocityY = 0;
         }
         this.updateExitCollision()
     }
@@ -153,6 +160,14 @@ export default class Character extends EventEmitter {
 
     onExitTouched() {
         this.trigger('onExitTouched')
+    }
+
+    /** Chevauchement réel (au-delà de la tolérance) avec un solide. */
+    private penetrates(t: AABB, halfW: number, halfH: number) {
+        return (
+            Math.abs(this.mesh.position.x - t.x) < halfW - COLLISION_EPSILON &&
+            Math.abs(this.mesh.position.y - t.y) < halfH - COLLISION_EPSILON
+        );
     }
 
     private get box(): AABB {
