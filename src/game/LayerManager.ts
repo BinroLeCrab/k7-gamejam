@@ -1,4 +1,5 @@
-import { K7 } from "../constant/K7";
+import { K7, K7Color, K7ColorStrict, K7Hues } from "../constant/K7";
+import { hueFromRgb } from "../utils/Colors";
 import { EventEmitter } from "../utils/EventEmitter";
 import inputManager from "./InputManager";
 
@@ -6,6 +7,9 @@ export default class LayerManager extends EventEmitter {
 
     currentLayer: number | null;
     savedLayer: number | null;
+
+    currentHue: number | null = null;
+    hueTolerance: number = 10; // Adjust this value to change the sensitivity of hue detection
 
     constructor() {
         super();
@@ -28,14 +32,6 @@ export default class LayerManager extends EventEmitter {
     }
 
     setupEventListeners() {
-        // document.addEventListener("keydown", (event) => {
-        //     if (event.key === "ArrowRight") {
-        //         this.nextLayer();
-        //     }
-        //     else if (event.key === "ArrowLeft") {
-        //         this.previousLayer();
-        //     }
-        // });
 
         inputManager.on("next-color", () => {
             this.nextLayer();
@@ -48,6 +44,46 @@ export default class LayerManager extends EventEmitter {
         inputManager.on("save-color", () => {
             this.saveCurrentLayer();
         });
+
+        inputManager.k7Controller.on("color-changed", this.changeColor);
+    }
+
+    changeColor = (r: number, g: number, b: number) => {
+        const hue = hueFromRgb(r, g, b);
+
+        if (this.currentHue === hue && Math.abs(this.currentHue - hue) <= this.hueTolerance) return;
+
+        this.currentHue = hue;
+
+        const closestColor = this.getClosestK7Color(hue);
+
+        if (closestColor !== null) {
+            const layerIndex = K7.indexOf(closestColor);
+            if (layerIndex !== -1) {
+                if (this.currentLayer !== layerIndex) {
+                    this.setLayer(layerIndex);
+                    console.warn(`Detected color: ${closestColor} (Hue: ${hue})`);
+                }
+            }
+        }
+
+    }
+
+    getClosestK7Color(hue: number): K7ColorStrict | null {
+        let closestColor: K7ColorStrict | null = null;
+        let smallestDifference = Infinity;
+
+        for (const color of K7) {
+            const colorHue = K7Hues[color];
+            const difference = Math.abs(hue - colorHue);
+
+            if (difference < smallestDifference) {
+                smallestDifference = difference;
+                closestColor = color;
+            }
+        }
+
+        return closestColor;
     }
 
     setLayer(layerIndex: number) {

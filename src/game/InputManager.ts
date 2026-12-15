@@ -2,9 +2,11 @@
 import { Axis } from "axis-api";
 import { AxisController, GamepadController, KeyboardController } from "../constant/ControllerProfile";
 import { EventEmitter } from "../utils/EventEmitter";
+import { AlternativeController } from "./AlternativeController";
 
 class InputManager extends EventEmitter {
 
+    declare k7Controller: AlternativeController;
     gamepadEmulator: any;
     jumpButton: any;
     saveColorButton: any;
@@ -21,6 +23,8 @@ class InputManager extends EventEmitter {
     }
 
     setupInput() {
+        this.k7Controller = new AlternativeController();
+
         this.setupKeyboardInput();
         this.setupGamepadInput();
 
@@ -87,10 +91,16 @@ class InputManager extends EventEmitter {
         });
 
         this.nextColorButton.addEventListener("keydown", () => {
+            // if (this.k7Controller.connected) {
+            //     return;
+            // }
             this.trigger("next-color");
         });
 
         this.previousColorButton.addEventListener("keydown", () => {
+            // if (this.k7Controller.connected) {
+            //     return;
+            // }
             this.trigger("previous-color");
         });
 
