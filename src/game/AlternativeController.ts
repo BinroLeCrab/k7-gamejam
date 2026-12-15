@@ -10,7 +10,7 @@ export class AlternativeController {
     constructor() {
 
         this.controller = Axis.getAlternativeController("k7-controller");
-        this.controller.connectHandler(3);
+        // this.controller.connectHandler(3);
 
         console.log("AlternativeController initialized", this.controller);
 
