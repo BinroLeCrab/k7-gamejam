@@ -2,7 +2,6 @@ import Character from './objects/Character';
 import Game from './Game';
 import inputManager from "./InputManager";
 import Inventory from "./Inventory";
-import Game from './Game';
 import Level from './levels/Level';
 
 export default class PlayerController {
