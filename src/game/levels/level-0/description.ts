@@ -52,26 +52,26 @@ const level: LevelDesc = {
         id: 'exit-bmzy8s',
         spriteName: 'Rectangle 5.png',
         atlasName: 'testAtlas',
-        position: { x: 5.5, y: 4 },
+        position: { x: 6, y: 3.75 },
         scale: 1,
     },
     platforms: [
         {
             id: 'platform-rpsgrn',
             type: 'static',
-            spriteName: 'Rectangle 7.png',
-            atlasName: 'testAtlas',
+            spriteName: 'basique-vert.png',
+            atlasName: 'platforms',
             position: { x: 0.75, y: 1.25 },
-            scale: 1,
+            scale: 4,
             color: 'green',
         },
         {
             id: 'platform-wj9005',
             type: 'moving',
-            spriteName: 'Rectangle 1.png',
-            atlasName: 'testAtlas',
+            spriteName: 'basique-bleu.png',
+            atlasName: 'platforms',
             position: { x: 3, y: 1.25 },
-            scale: 1,
+            scale: 4,
             color: 'blue',
             movement: {
                 path: [
@@ -96,10 +96,10 @@ const level: LevelDesc = {
         {
             id: 'platform-ii7rug',
             type: 'moving',
-            spriteName: 'Rectangle 1.png',
-            atlasName: 'testAtlas',
-            position: { x: -3.25, y: -0.25 },
-            scale: 1,
+            spriteName: 'basique-rouge.png',
+            atlasName: 'platforms',
+            position: { x: -3.25, y: 0 },
+            scale: 4,
             color: 'red',
             movement: {
                 path: [
@@ -143,10 +143,10 @@ const level: LevelDesc = {
         {
             id: 'platform-w7zpma',
             type: 'static',
-            spriteName: 'Rectangle 4.png',
-            atlasName: 'testAtlas',
-            position: { x: 6, y: 2.75 },
-            scale: 2,
+            spriteName: 'basique-bleu.png',
+            atlasName: 'platforms',
+            position: { x: 6, y: 3 },
+            scale: 4,
             color: 'blue',
         },
     ],
