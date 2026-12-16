@@ -15,6 +15,7 @@ export interface SpriteOptions {
     position: Vec2;
     color?: K7Color;
     scale?: number;
+    zIndex?: number;
     /** Ignore les calques K7 : le sprite reste toujours visible (utilisé par l'éditeur). */
     alwaysVisible?: boolean;
 }
@@ -33,6 +34,7 @@ export default class Sprite {
     atlasName: string;
     color: K7Color;
     scale: number;
+    zIndex: number;
     visible: boolean = true;
     alwaysVisible: boolean;
     inXY: THREE.Vector2Like;
@@ -57,6 +59,7 @@ export default class Sprite {
         this.spriteName = options.spriteName;
         this.color = options.color ?? 'all';
         this.scale = options.scale ?? DEFAULT_SCALE;
+        this.zIndex = options.zIndex ?? 0;
         this.transform = { x: 0, y: 0, w: 0, h: 0 };
         this.alwaysVisible = options.alwaysVisible ?? false;
         this.inXY = { ...options.position };
@@ -157,6 +160,7 @@ export default class Sprite {
         this.initSizes();
         this.mesh = new THREE.Mesh(this.createGeometry(), this.createMaterial());
         this.mesh.scale.set(this.scale, this.scale, 1);
+        this.mesh.position.z = this.zIndex;
         this.mesh.userData.sprite = this;
         webgl.scene.add(this.mesh);
     }

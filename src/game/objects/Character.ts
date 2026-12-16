@@ -60,6 +60,7 @@ export default class Character extends EventEmitter {
             spriteName: 'baluchon_face.png',
             atlasName: 'baluchon',
             position: { x: 0, y: 0 },
+            zIndex: 2,
             scale: 1.5,
         });
         this.sprite.init();
@@ -194,7 +195,7 @@ export default class Character extends EventEmitter {
 
     /** Place le personnage (ex. sur la porte d'entrée) et remet sa vitesse à zéro. */
     spawnAt(x: number, y: number) {
-        this.sprite.mesh.position.set(x, y, 0);
+        this.sprite.setPosition(x, y);
         this.velocityX = 0;
         this.velocityY = 0;
         this.grounded = false;
