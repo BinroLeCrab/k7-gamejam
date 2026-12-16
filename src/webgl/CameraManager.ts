@@ -7,6 +7,7 @@ import inputManager from '../game/InputManager';
 import Game from '../game/Game';
 import { lerp } from 'three/src/math/MathUtils.js';
 import gsap from 'gsap';
+import { AABB } from '../game/levels/types';
 
 type CameraManagerOptions = {
     renderer: WebGPURenderer;
@@ -44,6 +45,8 @@ export default class CameraManager {
         this.setupEventListeners();
 
         this.debugFolder = this.createDebugFolder()!; //FIXME:
+
+        console.log(this);
     }
 
     createCamera() {
@@ -113,15 +116,60 @@ export default class CameraManager {
 
     update() {
         if (!this.gameplayEnabled) return;
+
         const char = Game.instance!.character;
         if (!char) return;
 
+        const limits = Game.instance!.levelManager.currentLevel?.levelLimits;
         const posChar = { x: char.mesh.position.x, y: char.mesh.position.y };
-        // if (this.inDeadZone(posChar)) return;
+
         let newPos = { x: 0, y: 0 };
-        newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
-        newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
+
+        if (!limits) {
+            // if (this.inDeadZone(posChar)) return;
+
+            newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
+            newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
+        } else {
+
+            const halfW = (this.camera.right - this.camera.left) / (2 * this.camera.zoom); //
+            const halfH = (this.camera.top - this.camera.bottom) / (2 * this.camera.zoom);
+
+            const minX = limits.left + halfW;
+            const maxX = limits.right - halfW;
+            const minY = limits.bottom + halfH;
+            const maxY = limits.top - halfH;
+
+            newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
+            newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
+
+            newPos.x = this.clampCamera(minX, maxX, newPos.x);
+            newPos.y = this.clampCamera(minY, maxY, newPos.y);
+
+        }
+
         this.camera.position.set(newPos.x, newPos.y, 5);
+    }
+
+    clampCamera(min: number, max: number, value: number) {
+
+        if (min > max) {
+            return (min + max) / 2;
+        } else {
+            return Math.max(min, Math.min(max, value));
+        }
+    }
+
+    inLevelLimits() {
+        const levelLimits = Game.instance!.levelManager.currentLevel?.levelLimits;
+        if (!levelLimits) return true;
+
+        return (
+            this.camera.top >= levelLimits.top &&
+            this.camera.left <= levelLimits.right &&
+            this.camera.bottom >= levelLimits.bottom &&
+            this.camera.right <= levelLimits.left
+        );
     }
 
     inDeadZone(char: THREE.Vector2Like) {
