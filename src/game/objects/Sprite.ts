@@ -169,6 +169,6 @@ export default class Sprite {
         this.mesh.geometry.dispose();
         (this.mesh.material as THREE.Material).dispose();
     }
-update() {
-    }
+
+    update() {}
 }

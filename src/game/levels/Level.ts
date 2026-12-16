@@ -5,7 +5,8 @@ import Orbe from '../objects/Orbe';
 import MovingPlatform from '../objects/MovingPlatform';
 import Set from '../objects/Set';
 
-type levelLimits = {
+/** Rectangle que la caméra ne doit pas dépasser (en unités monde). */
+export type LevelLimits = {
     left: number;
     right: number;
     top: number;
@@ -15,12 +16,11 @@ type levelLimits = {
 export default class Level {
     desc: LevelDesc;
     platforms: (Sprite | MovingPlatform)[] = [];
-    sets: Sprite[] = [];
+    sets: Set[] = [];
     orbes: Orbe[] = [];
     declare entryDoor: Door;
     declare exitDoor: Door;
-    declare levelLimits: levelLimits | undefined;
-    bg: Sprite | null = null;
+    levelLimits: LevelLimits | undefined;
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
@@ -39,20 +39,30 @@ export default class Level {
         this.setLevelLimits();
     }
 
+    /**
+     * Limites de la caméra : le rectangle qui englobe tous les décors (le bord gauche du décor le plus à gauche, etc.).
+     * Sans décor, pas de limites : la caméra suit librement le personnage.
+     */
     setLevelLimits() {
-        const levelBonds = this.bg?.getTransform();
-        this.levelLimits = {
-            left: levelBonds ? levelBonds.x - levelBonds.w / 2 : 0,
-            right: levelBonds ? levelBonds.x + levelBonds.w / 2 : 0,
-            top: levelBonds ? levelBonds.y + levelBonds.h / 2 : 0,
-            bottom: levelBonds ? levelBonds.y - levelBonds.h / 2 : 0,
-        };
+        if (this.sets.length === 0) {
+            this.levelLimits = undefined;
+            return;
+        }
+        const limits = { left: Infinity, right: -Infinity, top: -Infinity, bottom: Infinity };
+        this.sets.forEach((set) => {
+            const { x, y, w, h } = set.getTransform();
+            limits.left = Math.min(limits.left, x - w / 2);
+            limits.right = Math.max(limits.right, x + w / 2);
+            limits.top = Math.max(limits.top, y + h / 2);
+            limits.bottom = Math.min(limits.bottom, y - h / 2);
+        });
+        this.levelLimits = limits;
     }
 
     createSets() {
         this.sets = (this.desc.sets ?? []).map((s) => {
             const ns = new Set(s);
-            ns.init()
+            ns.init();
             ns.mesh.position.z = s.zIndex ?? DEFAULT_SET_Z;
             return ns;
         });
@@ -75,15 +85,14 @@ export default class Level {
     }
 
     getPlatforms(): (Sprite | MovingPlatform)[] {
-        return this.platforms
-            .filter((p) => p.visible);
+        return this.platforms.filter((p) => p.visible);
     }
 
     createDoors() {
         this.entryDoor = new Door(this.desc.entry);
         this.exitDoor = new Door(this.desc.exit);
         this.entryDoor.init();
-        this.exitDoor.init()
+        this.exitDoor.init();
     }
 
     getPlatformTransforms(): AABB[] {
@@ -95,8 +104,7 @@ export default class Level {
     }
 
     getOrbes(): Orbe[] {
-        return this.orbes
-            .filter((o) => o.visible);
+        return this.orbes.filter((o) => o.visible);
     }
 
     getEntryDoorTransform(): AABB {
@@ -109,6 +117,7 @@ export default class Level {
         this.sets = [];
         this.platforms = [];
         this.orbes = [];
+        this.levelLimits = undefined;
     }
 
     update() {

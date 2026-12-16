@@ -1,13 +1,10 @@
 import { OrthographicCamera, WebGPURenderer } from 'three/webgpu';
-import { PerspectiveCamera } from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/Addons.js';
-import { FolderApi, FolderParams, Pane } from 'tweakpane';
+import { FolderApi, Pane } from 'tweakpane';
 import * as THREE from 'three/webgpu';
 import inputManager from '../game/InputManager';
 import Game from '../game/Game';
-import { lerp } from 'three/src/math/MathUtils.js';
 import gsap from 'gsap';
-import { AABB } from '../game/levels/types';
 
 type CameraManagerOptions = {
     renderer: WebGPURenderer;
@@ -26,7 +23,6 @@ export default class CameraManager {
     debugFolder: FolderApi;
     private readonly viewSize = 10;
     declare aspect: number;
-    deadZone = { x: 2, y: 1 };
     isZoomedOut = false;
     cameraZoomOut = 0.3;
     cameraZoomIn = 1;
@@ -45,8 +41,6 @@ export default class CameraManager {
         this.setupEventListeners();
 
         this.debugFolder = this.createDebugFolder()!; //FIXME:
-
-        console.log(this);
     }
 
     createCamera() {
@@ -60,7 +54,7 @@ export default class CameraManager {
         );
 
         camera.position.z = 5;
-        camera.lookAt(0, 0, 0)
+        camera.lookAt(0, 0, 0);
 
         return camera;
     }
@@ -114,77 +108,36 @@ export default class CameraManager {
         sessionStorage.setItem('cameraTarget', JSON.stringify(this.controls.target));
     }
 
+    /** Suit le personnage en douceur, sans montrer au-delà des limites du niveau (les décors) quand il y en a. */
     update() {
         if (!this.gameplayEnabled) return;
 
         const char = Game.instance!.character;
         if (!char) return;
 
+        let x = THREE.MathUtils.lerp(this.camera.position.x, char.mesh.position.x, 0.1);
+        let y = THREE.MathUtils.lerp(this.camera.position.y, char.mesh.position.y, 0.1);
+
         const limits = Game.instance!.levelManager.currentLevel?.levelLimits;
-        const posChar = { x: char.mesh.position.x, y: char.mesh.position.y };
-
-        let newPos = { x: 0, y: 0 };
-
-        if (!limits) {
-            // if (this.inDeadZone(posChar)) return;
-
-            newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
-            newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
-        } else {
-
-            const halfW = (this.camera.right - this.camera.left) / (2 * this.camera.zoom); //
+        if (limits) {
+            // demi-taille de la vue en unités monde, zoom compris
+            const halfW = (this.camera.right - this.camera.left) / (2 * this.camera.zoom);
             const halfH = (this.camera.top - this.camera.bottom) / (2 * this.camera.zoom);
-
-            const minX = limits.left + halfW;
-            const maxX = limits.right - halfW;
-            const minY = limits.bottom + halfH;
-            const maxY = limits.top - halfH;
-
-            newPos.x = lerp(this.camera.position.x, posChar.x, 0.1);
-            newPos.y = lerp(this.camera.position.y, posChar.y, 0.1);
-
-            newPos.x = this.clampCamera(minX, maxX, newPos.x);
-            newPos.y = this.clampCamera(minY, maxY, newPos.y);
-
+            x = this.clampCamera(limits.left + halfW, limits.right - halfW, x);
+            y = this.clampCamera(limits.bottom + halfH, limits.top - halfH, y);
         }
 
-        this.camera.position.set(newPos.x, newPos.y, 5);
+        this.camera.position.set(x, y, 5);
     }
 
+    /** Borne la caméra ; si le niveau est plus petit que la vue, la centre dessus. */
     clampCamera(min: number, max: number, value: number) {
-
-        if (min > max) {
-            return (min + max) / 2;
-        } else {
-            return Math.max(min, Math.min(max, value));
-        }
-    }
-
-    inLevelLimits() {
-        const levelLimits = Game.instance!.levelManager.currentLevel?.levelLimits;
-        if (!levelLimits) return true;
-
-        return (
-            this.camera.top >= levelLimits.top &&
-            this.camera.left <= levelLimits.right &&
-            this.camera.bottom >= levelLimits.bottom &&
-            this.camera.right <= levelLimits.left
-        );
-    }
-
-    inDeadZone(char: THREE.Vector2Like) {
-        const inX =
-            char.x < this.camera.position.x + this.deadZone.x && char.x > this.camera.position.x - this.deadZone.x;
-        const inY =
-            char.x < this.camera.position.y + this.deadZone.y && char.y > this.camera.position.y - this.deadZone.y;
-        console.log(this.camera.position.x + this.deadZone.x);
-        return inX && inY;
+        return min > max ? (min + max) / 2 : THREE.MathUtils.clamp(value, min, max);
     }
 
     cameraChangedHandler = () => {
         this.camera.updateProjectionMatrix();
     };
-
 
     /**
      * Debug
@@ -205,7 +158,7 @@ export default class CameraManager {
             sessionStorage.removeItem('cameraTarget');
             this.resetCameraPosition();
         });
-        cameraFolder.addBinding(this.controls, 'enabled')
+        cameraFolder.addBinding(this.controls, 'enabled');
 
         return cameraFolder;
     }
