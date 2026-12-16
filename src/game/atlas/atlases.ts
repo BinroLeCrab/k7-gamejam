@@ -1,4 +1,5 @@
 import { testAtlas } from './imports/atlasDatas';
+import { baluchonAtlas } from './imports/baluchonAtlas';
 import { bgAtlas } from './imports/bgAtlas';
 import { orbesAtlas } from './imports/orbesAtlas';
 import { platformAtlas } from './imports/platformsAtlas';
@@ -26,4 +27,9 @@ export const atlases: AtlasResource[] = [
         resourcePath: `${import.meta.env.BASE_URL}textures/atlases/orbes.png`,
         atlasData: orbesAtlas,
     },
+    {
+        name: 'baluchon',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/baluchon.png`,
+        atlasData: baluchonAtlas,
+    }
 ];
