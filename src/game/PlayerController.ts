@@ -66,7 +66,8 @@ export default class PlayerController {
     /** Fait réapparaître le personnage sur la porte d'entrée du niveau courant. */
     respawn(character: Character, level = Game.instance?.levelManager.currentLevel) {
         const entry = level?.getEntryDoorTransform();
-        character.spawnAt(entry?.x ?? 0, entry?.y ?? 0);
+        const y = entry ? entry.y - entry.h / 2 + character.height / 2 : 0;
+        character.spawnAt(entry?.x ?? 0, y);
     }
 
     private setKey(key: string, pressed: boolean) {
