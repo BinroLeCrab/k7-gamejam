@@ -6,6 +6,9 @@ import { OrbeDesc } from '../levels/types';
 export default class Orbe extends Sprite {
     hasBeenCollected: boolean = false;
 
+    levitationAmplitude: number = 0.002;
+    levitationFrequency: number = 0.0025;
+
     constructor(desc: OrbeDesc, options: { alwaysVisible?: boolean } = {}) {
 
         desc.scale = 5;
@@ -29,5 +32,19 @@ export default class Orbe extends Sprite {
         Game.instance?.playerController.inventory.addOrbe(this);
         this.hasBeenCollected = true;
         console.log(`Orbe ${this.id} collected!`);
+    }
+
+    update() {
+        if (this.hasBeenCollected) {
+            return;
+        }
+
+        super.update();
+
+        const time = Game.instance!.time.elapsed;
+
+
+        this.mesh.position.y += Math.sin(time * this.levitationFrequency) * this.levitationAmplitude;
+
     }
 }
