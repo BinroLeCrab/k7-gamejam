@@ -1,4 +1,4 @@
-import { K7, K7Color, K7ColorStrict, K7Hues } from "../constant/K7";
+import { K7, K7Color, K7ColorStrict, K7Hues, k7ScreenColors } from "../constant/K7";
 import { hueFromRgb } from "../utils/Colors";
 import { EventEmitter } from "../utils/EventEmitter";
 import inputManager from "./InputManager";
@@ -23,11 +23,11 @@ export default class LayerManager extends EventEmitter {
         const savedColorElement = document.getElementById("save-color");
 
         if (currentColorElement) {
-            currentColorElement.textContent = this.currentLayer !== null ? K7[this.currentLayer] : "";
+            currentColorElement.style.setProperty("--color", this.currentLayer !== null ? k7ScreenColors[this.currentLayer].color : "#211818");
         }
 
         if (savedColorElement) {
-            savedColorElement.textContent = this.savedLayer !== null ? K7[this.savedLayer] : "";
+            savedColorElement.style.setProperty("--color", this.savedLayer !== null ? k7ScreenColors[this.savedLayer].color : "#211818;");
         }
     }
 

@@ -23,6 +23,10 @@ body > canvas {
     color: white;
     pointer-events: none;
     overflow: hidden;
+    padding: 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
 
     * {
         pointer-events: auto;
@@ -30,16 +34,29 @@ body > canvas {
 }
 
 .ui-colors {
-    position: absolute;
-    top: 10px;
-    left: 10px;
+    display: flex;
+    align-items: flex-end;
+    flex-direction: row-reverse;
+    gap: 10px;
+
+    #save-color {
+        --color: #211818;
+        width: 10px;
+        height: 42px;
+        background-color: var(--color);
+        outline: 1px solid white;
+    }
+
+    #current-color {
+        --color: #211818;
+        width: 15px;
+        height: 48px;
+        background-color: var(--color);
+        outline: 1px solid white;
+    }
 }
 
 .ui-inventory {
-    position: absolute;
-    bottom: 10px;
-    left: 10px;
-
     font-size: 20px;
 
     &__orbes {
