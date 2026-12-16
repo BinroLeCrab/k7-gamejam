@@ -1,3 +1,4 @@
+import { webgl } from "../../../main";
 import Game from "../Game";
 import inputManager from "../InputManager";
 
@@ -16,17 +17,22 @@ export class StartScreen {
 
     addEventListeners() {
         this.startButton.addEventListener("click", () => {
-            Game.instance?.start();
-            this.hide();
+            webgl.transitionObj.transitionIn(this.hideAndStart);
         });
 
         inputManager.on("enter", () => {
             if (!this.isVisible) return;
 
-            Game.instance?.start();
-            this.hide();
+            webgl.transitionObj.transitionIn(this.hideAndStart);
         });
     }
+
+    hideAndStart = () => {
+        this.hide();
+        Game.instance?.start();
+        webgl.transitionObj.transitionOut();
+    }
+
     show() {
         this.startScreenElement.classList.add("visible");
         this.isVisible = true;
