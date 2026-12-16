@@ -4,6 +4,13 @@ import Door from '../objects/Door';
 import Orbe from '../objects/Orbe';
 import MovingPlatform from '../objects/MovingPlatform';
 
+type levelLimits = {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+};
+
 export default class Level {
     desc: LevelDesc;
     platforms: (Sprite | MovingPlatform)[] = [];
@@ -11,6 +18,7 @@ export default class Level {
     declare entryDoor: Door;
     declare exitDoor: Door;
     bg: Sprite | null = null;
+    declare levelLimits: levelLimits | undefined;
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
@@ -26,6 +34,17 @@ export default class Level {
         this.createPlatforms();
         this.createDoors();
         this.createOrbes();
+        this.setLevelLimits();
+    }
+
+    setLevelLimits() {
+        const levelBonds = this.bg?.getTransform();
+        this.levelLimits = {
+            left: levelBonds ? levelBonds.x - levelBonds.w / 2 : 0,
+            right: levelBonds ? levelBonds.x + levelBonds.w / 2 : 0,
+            top: levelBonds ? levelBonds.y + levelBonds.h / 2 : 0,
+            bottom: levelBonds ? levelBonds.y - levelBonds.h / 2 : 0,
+        };
     }
 
     createOrbes() {
