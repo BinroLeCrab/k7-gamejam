@@ -24,6 +24,7 @@ export interface SpriteDesc {
      * Négatif : derrière les plateformes (z = 0) ; positif : devant. Doit rester sous la caméra (z = 5).
      */
     zIndex?: number;
+    color?: K7Color
 }
 
 export type PlatformType = 'static' | 'moving';
@@ -57,7 +58,6 @@ export const DEFAULT_MOVEMENT: PlatformMovement = {
 };
 
 export interface PlatformDesc extends SpriteDesc {
-    color: K7Color;
     /** 'static' par défaut. */
     type?: PlatformType;
     /** Requis quand type === 'moving'. */
@@ -68,7 +68,6 @@ export interface PlatformDesc extends SpriteDesc {
 export interface DoorDesc extends SpriteDesc {}
 
 export interface OrbeDesc extends SpriteDesc {
-    color: K7Color;
 }
 
 export interface LevelDesc {

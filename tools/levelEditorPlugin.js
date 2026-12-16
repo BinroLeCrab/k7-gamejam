@@ -266,7 +266,7 @@ const KEY_ORDER = [
 export function generateDescription(desc) {
     const clean = {
         name: desc.name,
-        sets: desc.sets?.length ? desc.sets.map((s) => ({ ...pickSprite(s, false), zIndex: round(s.zIndex ?? -1) })) : undefined,
+        sets: desc.sets?.length ? desc.sets.map((s) => ({ ...pickSprite(s, true), zIndex: round(s.zIndex ?? -1) })) : undefined,
         entry: pickSprite(desc.entry, false),
         exit: pickSprite(desc.exit, false),
         platforms: desc.platforms.map(pickPlatform),

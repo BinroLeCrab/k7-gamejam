@@ -31,6 +31,8 @@ export default class Sprite {
     color: K7Color;
     scale: number;
     visible: boolean = true;
+    alwaysVisible: boolean;
+    inXY: THREE.Vector2Like;
     private listensToLayers = false;
 
     constructor(options: SpriteOptions) {
@@ -40,12 +42,19 @@ export default class Sprite {
         this.color = options.color ?? 'all';
         this.scale = options.scale ?? DEFAULT_SCALE;
         this.transform = { x: 0, y: 0, w: 0, h: 0 };
-        this.createSprite();
-        this.setPosition(options.position.x, options.position.y);
+        this.alwaysVisible = options.alwaysVisible ?? false;
+        this.inXY = { ...options.position };
+    }
 
-        if (this.color === 'all' || options.alwaysVisible) {
+    /** Crée le mesh et l'ajoute à la scène : à appeler après le constructeur (les sous-classes ont alors leurs champs initialisés). */
+    init() {
+        this.createSprite();
+        this.setPosition(this.inXY.x, this.inXY.y);
+
+        if (this.color === 'all' || this.alwaysVisible) {
             return;
         }
+
         const layerManager = Game.instance?.layerManager;
         if (!layerManager) return;
         layerManager.on('layer-changed', this.onLayerChanged);
@@ -77,7 +86,7 @@ export default class Sprite {
     }
 
     /** Handler stable (pour pouvoir se désabonner) qui délègue à toggleVisibility, surchargeable. */
-    private onLayerChanged = (currentLayer: number | null, savedLayer: number | null) => {
+    onLayerChanged = (currentLayer: number | null, savedLayer: number | null) => {
         this.toggleVisibility(currentLayer, savedLayer);
     };
 

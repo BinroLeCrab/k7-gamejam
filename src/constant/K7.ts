@@ -11,11 +11,11 @@ export const K7Hues = {
     blue: 240,
 }
 /** IDS */
-export const k7ScreenColors: [K7Color, string][] = [
-  ['red', "#FF3E3E"],
-  ['green', "#8EFF77"],
-  ['blue', "#5BDBFF"],
-] as const;
+export const k7ScreenColors: { type: K7ColorStrict; color: string }[] = [
+    { type: 'red', color: '#FF3E3E' },
+    { type: 'green', color: '#8EFF77' },
+    { type: 'blue', color: '#5BDBFF' },
+];
 
 export type K7Color = (typeof K7)[number] | "all";
 export type K7ColorStrict = (typeof K7)[number];

@@ -296,9 +296,10 @@ export default class LevelEditor implements EditorActions {
             spriteName: last?.data.spriteName ?? atlas.atlasData.frames[0].filename,
             position: this.viewport.getCenter(),
             scale: last?.data.scale ?? 1,
-            color: 'all',
+            color: last?.data.color ?? 'all',
             zIndex: last?.data.zIndex ?? DEFAULT_SET_Z,
         });
+        this.applyLayerPreview();
         this.select(entity);
         this.commit();
     };
@@ -384,9 +385,10 @@ export default class LevelEditor implements EditorActions {
         this.applyLayerPreview();
     };
 
-    /** Avec un calque choisi, atténue les objets colorés d'une autre couleur. */
+    /** Avec un calque choisi, atténue les objets colorés d'une autre couleur et teinte les décors de ce calque. */
     private applyLayerPreview() {
         this.level?.entities.forEach((e) => {
+            if (e.kind === 'set') return e.previewLayer(this.layerPreview);
             const color = isColorless(e.kind) ? 'all' : e.data.color;
             e.setDimmed(this.layerPreview !== 'all' && color !== 'all' && color !== this.layerPreview);
         });

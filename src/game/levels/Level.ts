@@ -3,6 +3,7 @@ import Sprite from '../objects/Sprite';
 import Door from '../objects/Door';
 import Orbe from '../objects/Orbe';
 import MovingPlatform from '../objects/MovingPlatform';
+import Set from '../objects/Set';
 
 type levelLimits = {
     left: number;
@@ -50,18 +51,27 @@ export default class Level {
 
     createSets() {
         this.sets = (this.desc.sets ?? []).map((s) => {
-            const ns = new Sprite(s);
+            const ns = new Set(s);
+            ns.init()
             ns.mesh.position.z = s.zIndex ?? DEFAULT_SET_Z;
             return ns;
         });
     }
 
     createOrbes() {
-        this.orbes = this.desc.orbes.map((o) => new Orbe(o));
+        this.orbes = this.desc.orbes.map((o) => {
+            const n = new Orbe(o);
+            n.init();
+            return n;
+        });
     }
 
     createPlatforms() {
-        this.platforms = this.desc.platforms.map((p) => (p.type === 'moving' ? new MovingPlatform(p) : new Sprite(p)));
+        this.platforms = this.desc.platforms.map((p) => {
+            const n = p.type === 'moving' ? new MovingPlatform(p) : new Sprite(p);
+            n.init();
+            return n;
+        });
     }
 
     getPlatforms(): (Sprite | MovingPlatform)[] {
@@ -72,6 +82,8 @@ export default class Level {
     createDoors() {
         this.entryDoor = new Door(this.desc.entry);
         this.exitDoor = new Door(this.desc.exit);
+        this.entryDoor.init();
+        this.exitDoor.init()
     }
 
     getPlatformTransforms(): AABB[] {
