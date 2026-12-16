@@ -17,6 +17,8 @@ export class StartScreen {
 
     addEventListeners() {
         this.startButton.addEventListener("click", () => {
+            if (!this.isVisible) return;
+
             webgl.transitionObj.transitionIn(this.hideAndStart);
         });
 

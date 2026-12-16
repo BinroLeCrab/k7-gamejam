@@ -117,7 +117,7 @@ export default class WebGLApp {
      * Debug
      */
     createDebugger() {
-        const pane = new Pane({ title: 'WebGL App' });
+        const pane = new Pane({ title: 'WebGL App', expanded: false });
 
         return pane;
     }
