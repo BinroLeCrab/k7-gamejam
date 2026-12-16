@@ -52,6 +52,7 @@ export class LevelManager extends EventEmitter {
         const i = this.currentLevel ? this.levels.indexOf(this.currentLevel) + 1 : 0;
         if (i > this.levels.length - 1) {
             //end
+            console.log('end of game');
             return;
         }
         this.loadLevel(i);
