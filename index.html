@@ -4,7 +4,12 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>K7 - Gamejam ECNI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&display=swap"
+        rel="stylesheet">
+
+    <title>Le Voyage de Baluchon - Gamejam ECNI</title>
 </head>
 
 <body>
@@ -28,9 +33,15 @@
         </div>
     </div>
     <div id="start-screen">
-        <h1>Le Voyage de Baluchon</h1>
-        <button id="start-button">Start</button>
-        <span>Appuyer sur <span class="key">Space</span></span>
+        <div class="logo_wrapper">
+            <h1 class="sr-only">Le Voyage de Baluchon</h1>
+            <img class="logo" src="./Logo.png" alt="" />
+            <p class="intro">Une aventure haute en couleur.</p>
+        </div>
+        <div class="button_wrapper">
+            <button id="start-button">Start</button>
+            <span>Appuyer sur <span class="key">Space</span></span>
+        </div>
     </div>
     <script type="module" src="/main.ts" defer></script>
 </body>
