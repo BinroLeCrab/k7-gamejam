@@ -37,7 +37,7 @@ const level: LevelDesc = {
             atlasName: 'bg',
             position: { x: 4.75, y: 2.75 },
             scale: 15,
-            zIndex: 1,
+            zIndex: 4,
             color: 'blue',
         },
     ],
