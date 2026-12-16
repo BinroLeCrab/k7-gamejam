@@ -18,8 +18,9 @@ export default class EditorLevel {
             color: s.color ?? 'all',
             type: s.type,
             movement: s.movement,
+            zIndex: s.zIndex,
         });
-        if (desc.background) this.add('background', toData(desc.background));
+        (desc.sets ?? []).forEach((s) => this.add('set', toData(s)));
         this.add('entry', toData(desc.entry));
         this.add('exit', toData(desc.exit));
         desc.platforms.forEach((p) => this.add('platform', toData(p)));
@@ -48,18 +49,24 @@ export default class EditorLevel {
     }
 
     /**
-     * Objet le plus en avant sous le point (orbes, puis portes, puis plateformes).
-     * Le fond, qui couvre toute la vue, n'est attrapable que s'il est déjà sélectionné
-     * (via le bouton « Fond ») : un clic dans le vide déplace donc toujours la vue.
+     * Objet le plus en avant sous le point, dans l'ordre d'affichage :
+     * décors de premier plan, orbes, portes, plateformes, puis décors d'arrière-plan (z le plus haut d'abord).
+     * Avec `setsLocked`, les décors ne s'attrapent pas (sauf celui déjà sélectionné) :
+     * un clic dans le vide déplace alors la vue même au-dessus d'un grand décor de fond.
      */
-    pick(p: { x: number; y: number }, selected?: EditorEntity | null) {
+    pick(p: { x: number; y: number }, selected?: EditorEntity | null, setsLocked = false) {
+        const sets = this.ofKind('set')
+            .filter((e) => !setsLocked || e === selected)
+            .filter((e) => e.contains(p))
+            .sort((a, b) => b.z - a.z);
+        const front = sets.find((e) => e.z > 0.02);
+        if (front) return front;
         const priority: EntityKind[] = ['orbe', 'entry', 'exit', 'platform'];
-        if (selected?.kind === 'background') priority.push('background');
         for (const kind of priority) {
             const hits = this.ofKind(kind).filter((e) => e.contains(p));
             if (hits.length) return hits[hits.length - 1];
         }
-        return undefined;
+        return sets[0];
     }
 
     newId(kind: EntityKind) {
@@ -71,10 +78,10 @@ export default class EditorLevel {
     toDesc(): LevelDesc {
         const [entry] = this.ofKind('entry');
         const [exit] = this.ofKind('exit');
-        const [background] = this.ofKind('background');
+        const sets = this.ofKind('set').map((e) => e.toDesc());
         return {
             name: this.name,
-            background: background?.toDesc(),
+            sets: sets.length ? sets : undefined,
             entry: entry.toDesc(),
             exit: exit.toDesc(),
             platforms: this.ofKind('platform').map((e) => e.toDesc() as LevelDesc['platforms'][number]),

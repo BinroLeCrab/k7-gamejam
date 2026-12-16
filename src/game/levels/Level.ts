@@ -1,4 +1,4 @@
-import { AABB, BACKGROUND_Z, LevelDesc } from './types';
+import { AABB, DEFAULT_SET_Z, LevelDesc } from './types';
 import Sprite from '../objects/Sprite';
 import Door from '../objects/Door';
 import Orbe from '../objects/Orbe';
@@ -14,11 +14,12 @@ type levelLimits = {
 export default class Level {
     desc: LevelDesc;
     platforms: (Sprite | MovingPlatform)[] = [];
+    sets: Sprite[] = [];
     orbes: Orbe[] = [];
     declare entryDoor: Door;
     declare exitDoor: Door;
-    bg: Sprite | null = null;
     declare levelLimits: levelLimits | undefined;
+    bg: Sprite | null = null;
 
     constructor(desc: LevelDesc) {
         this.desc = desc;
@@ -30,7 +31,7 @@ export default class Level {
 
     /** Crée les objets du niveau à partir de sa description. Peut être rappelé après destroyLevel(). */
     createLevel() {
-        this.createBackground();
+        this.createSets();
         this.createPlatforms();
         this.createDoors();
         this.createOrbes();
@@ -45,6 +46,14 @@ export default class Level {
             top: levelBonds ? levelBonds.y + levelBonds.h / 2 : 0,
             bottom: levelBonds ? levelBonds.y - levelBonds.h / 2 : 0,
         };
+    }
+
+    createSets() {
+        this.sets = (this.desc.sets ?? []).map((s) => {
+            const ns = new Sprite(s);
+            ns.mesh.position.z = s.zIndex ?? DEFAULT_SET_Z;
+            return ns;
+        });
     }
 
     createOrbes() {
@@ -63,12 +72,6 @@ export default class Level {
     createDoors() {
         this.entryDoor = new Door(this.desc.entry);
         this.exitDoor = new Door(this.desc.exit);
-    }
-
-    createBackground() {
-        if (!this.desc.background) return;
-        this.bg = new Sprite(this.desc.background);
-        this.bg.mesh.position.z = BACKGROUND_Z;
     }
 
     getPlatformTransforms(): AABB[] {
@@ -90,8 +93,8 @@ export default class Level {
 
     /** Retire tous les objets de la scène. La description est conservée pour recréer le niveau. */
     destroyLevel() {
-        [...this.platforms, ...this.orbes, this.entryDoor, this.exitDoor, this.bg].forEach((s) => s?.dispose());
-        this.bg = null;
+        [...this.platforms, ...this.orbes, this.entryDoor, this.exitDoor, ...this.sets].forEach((s) => s?.dispose());
+        this.sets = [];
         this.platforms = [];
         this.orbes = [];
     }

@@ -4,7 +4,7 @@ import type { LevelListItem } from '../EditorApi';
 import AtlasPicker from './AtlasPicker';
 import { button, el } from './dom';
 import { GRID_STEP } from '../EditorViewport';
-import type { PlatformMovement, PlatformType } from '../../game/levels/types';
+import { SET_Z_MAX, SET_Z_MIN, type PlatformMovement, type PlatformType } from '../../game/levels/types';
 
 /** Modification d'un objet depuis l'inspecteur ou le clavier. */
 export interface EntityChange {
@@ -14,6 +14,7 @@ export interface EntityChange {
     color?: K7Color;
     type?: PlatformType;
     movement?: Partial<PlatformMovement>;
+    zIndex?: number;
 }
 
 /** Actions que l'interface déclenche sur l'éditeur. */
@@ -28,7 +29,9 @@ export interface EditorActions {
     redo(): void;
     add(kind: 'platform' | 'orbe'): void;
     selectDoor(kind: 'entry' | 'exit'): void;
-    selectBackground(): void;
+    addSet(): void;
+    selectSet(id: string): void;
+    toggleSetsLock(): void;
     updateEntity(entity: EditorEntity, change: EntityChange): void;
     togglePreview(): void;
     setFrame(atlasName: string, spriteName: string): void;
@@ -52,6 +55,8 @@ export default class EditorUI {
     private redoBtn: HTMLButtonElement;
     private layerButtons = new Map<K7Color, HTMLButtonElement>();
     private previewBtn: HTMLButtonElement;
+    private setList = el('ul', { className: 'set-list' });
+    private lockBtn!: HTMLButtonElement;
 
     constructor(private actions: EditorActions) {
         this.atlasPicker = new AtlasPicker((atlasName, spriteName) => actions.setFrame(atlasName, spriteName));
@@ -109,15 +114,6 @@ export default class EditorUI {
                     button('▭ Plateforme', () => actions.add('platform')),
                     button('● Orbe', () => actions.add('orbe')),
                 ),
-                el('h3', {}, 'Décor'),
-                el(
-                    'div',
-                    { className: 'button-row' },
-                    button('🖼 Fond', actions.selectBackground, {
-                        className: 'background',
-                        title: 'Sélectionne le fond du niveau, ou en ajoute un',
-                    }),
-                ),
                 el('h3', {}, 'Portes'),
                 el(
                     'div',
@@ -125,6 +121,20 @@ export default class EditorUI {
                     button('Entrée', () => actions.selectDoor('entry'), { className: 'door-entry' }),
                     button('Sortie', () => actions.selectDoor('exit'), { className: 'door-exit' }),
                 ),
+            ),
+            el(
+                'section',
+                { className: 'panel-section' },
+                el('h3', {}, 'Décors'),
+                el(
+                    'div',
+                    { className: 'button-row' },
+                    button('🖼 + Décor', actions.addSet, { className: 'set', title: 'Ajoute un décor au centre de la vue' }),
+                    (this.lockBtn = button('🔓 Libres', actions.toggleSetsLock, {
+                        title: 'Verrouillés : les décors ne se sélectionnent plus en cliquant dans la vue (utilise la liste)',
+                    })),
+                ),
+                this.setList,
             ),
             el(
                 'section',
@@ -181,6 +191,27 @@ export default class EditorUI {
     setPreviewState(on: boolean) {
         this.previewBtn.textContent = on ? '■ Arrêter' : '⟲ Animer';
         this.previewBtn.classList.toggle('active', on);
+    }
+
+    setSetsLocked(locked: boolean) {
+        this.lockBtn.textContent = locked ? '🔒 Verrouillés' : '🔓 Libres';
+        this.lockBtn.classList.toggle('active', locked);
+    }
+
+    /** Liste des décors, du plus en avant au plus en arrière. */
+    renderSets(sets: EditorEntity[], selected: EditorEntity | null) {
+        const sorted = [...sets].sort((a, b) => b.z - a.z);
+        this.setList.replaceChildren(
+            ...sorted.map((set) => {
+                const label = `${set.data.spriteName.replace(/\.png$/i, '')} · z ${set.z}`;
+                return el(
+                    'li',
+                    { className: set === selected ? 'active' : '' },
+                    button(label, () => this.actions.selectSet(set.id), { title: `${set.id} (${set.data.atlasName})` }),
+                );
+            }),
+        );
+        if (!sets.length) this.setList.append(el('li', { className: 'hint' }, 'Aucun décor.'));
     }
 
     setLayerPreview(color: K7Color) {
@@ -262,19 +293,23 @@ export default class EditorUI {
                     return el('label', { className: 'field' }, el('span', {}, 'Couleur K7'), select);
                 })(),
             el('p', { className: 'frame' }, `${data.atlasName} / ${data.spriteName}`),
+            kind === 'set' &&
+                number(
+                    'Profondeur (z-index)',
+                    entity.z,
+                    0.1,
+                    (zIndex) => this.actions.updateEntity(entity, { zIndex }),
+                    SET_Z_MIN,
+                ),
+            kind === 'set' &&
+                el('p', { className: 'hint' }, `Négatif : derrière les plateformes. Positif : devant (max ${SET_Z_MAX}).`),
             kind === 'platform' && this.renderPlatformFields(entity, number),
-            (kind === 'platform' || kind === 'orbe') &&
+            (kind === 'platform' || kind === 'orbe' || kind === 'set') &&
                 el(
                     'div',
                     { className: 'button-row' },
                     button('Dupliquer', this.actions.duplicate),
                     button('Supprimer', this.actions.remove, { className: 'danger' }),
-                ),
-            kind === 'background' &&
-                el(
-                    'div',
-                    { className: 'button-row' },
-                    button('Retirer le fond', this.actions.remove, { className: 'danger' }),
                 ),
         ];
         this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));

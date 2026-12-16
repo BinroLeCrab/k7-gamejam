@@ -1,7 +1,7 @@
 import Game from '../game/Game';
 import { atlases } from '../game/atlas/atlases';
 import type { K7Color } from '../constant/K7';
-import type { LevelDesc, Vec2 } from '../game/levels/types';
+import { DEFAULT_SET_Z, LevelDesc, Vec2 } from '../game/levels/types';
 import EditorLevel from './EditorLevel';
 import EditorEntity, { isColorless, isDoor } from './EditorEntity';
 import EditorViewport, { GRID_STEP, snap } from './EditorViewport';
@@ -24,6 +24,8 @@ export default class LevelEditor implements EditorActions {
     levels: LevelListItem[] = [];
     selected: EditorEntity | null = null;
     layerPreview: K7Color = 'all';
+    /** Décors non attrapables à la souris (sauf le décor sélectionné) : pratique avec un grand fond. */
+    setsLocked = localStorage.getItem('k7-editor-sets-locked') === 'true';
 
     /** Historique : instantanés JSON de la description. */
     private history: string[] = [];
@@ -48,6 +50,7 @@ export default class LevelEditor implements EditorActions {
         this.viewport = new EditorViewport();
         this.ui = new EditorUI(this);
         this.ui.setLayerPreview(this.layerPreview);
+        this.ui.setSetsLocked(this.setsLocked);
         await this.ui.atlasPicker.load();
         this.setupEvents();
 
@@ -243,6 +246,7 @@ export default class LevelEditor implements EditorActions {
     }
 
     private updateTitle() {
+        this.renderSets();
         this.ui.setTitle(this.level?.name ?? 'Aucun niveau', this.isDirty);
         this.ui.setHistoryState(this.historyIndex > 0, this.historyIndex < this.history.length - 1);
     }
@@ -256,6 +260,11 @@ export default class LevelEditor implements EditorActions {
         this.selected = entity;
         entity?.setSelected(true);
         this.ui.renderInspector(entity);
+        this.renderSets();
+    }
+
+    private renderSets() {
+        this.ui.renderSets(this.level?.ofKind('set') ?? [], this.selected);
     }
 
     add = (kind: 'platform' | 'orbe') => {
@@ -276,27 +285,36 @@ export default class LevelEditor implements EditorActions {
         this.commit();
     };
 
-    /** Sélectionne le fond du niveau, ou en crée un (premier visuel de l'atlas « bg » s'il existe). */
-    selectBackground = () => {
+    /** Ajoute un décor au centre de la vue (premier visuel de l'atlas « bg » s'il existe, sinon le dernier décor). */
+    addSet = () => {
         if (!this.level) return;
-        const existing = this.level.ofKind('background')[0];
-        if (existing) {
-            this.select(existing);
-            this.viewport.focus(existing.data.position);
-            return;
-        }
+        const last = this.level.ofKind('set').at(-1);
         const atlas = atlases.find((a) => a.name === 'bg') ?? atlases[0];
-        const entity = this.level.add('background', {
-            id: this.level.newId('background'),
-            atlasName: atlas.name,
-            spriteName: atlas.atlasData.frames[0].filename,
+        const entity = this.level.add('set', {
+            id: this.level.newId('set'),
+            atlasName: last?.data.atlasName ?? atlas.name,
+            spriteName: last?.data.spriteName ?? atlas.atlasData.frames[0].filename,
             position: this.viewport.getCenter(),
-            scale: 1,
+            scale: last?.data.scale ?? 1,
             color: 'all',
+            zIndex: last?.data.zIndex ?? DEFAULT_SET_Z,
         });
         this.select(entity);
         this.commit();
-        this.ui.setStatus('Fond ajouté. Choisis son visuel à droite ; il ne se sélectionne que via le bouton « Fond ».');
+    };
+
+    /** Sélectionne un décor depuis la liste (utile quand il est caché ou verrouillé). */
+    selectSet = (id: string) => {
+        const entity = this.level?.find(id);
+        if (!entity) return;
+        this.select(entity);
+        this.viewport.focus(entity.data.position);
+    };
+
+    toggleSetsLock = () => {
+        this.setsLocked = !this.setsLocked;
+        localStorage.setItem('k7-editor-sets-locked', String(this.setsLocked));
+        this.ui.setSetsLocked(this.setsLocked);
     };
 
     selectDoor = (kind: 'entry' | 'exit') => {
@@ -314,6 +332,7 @@ export default class LevelEditor implements EditorActions {
             entity.setPosition(change.x ?? entity.data.position.x, change.y ?? entity.data.position.y);
         }
         if (change.scale !== undefined) entity.setScale(change.scale);
+        if (change.zIndex !== undefined) entity.setZIndex(change.zIndex);
         if (change.color !== undefined) {
             entity.setColor(change.color);
             this.applyLayerPreview();
@@ -336,7 +355,7 @@ export default class LevelEditor implements EditorActions {
 
     duplicate = () => {
         const source = this.selected;
-        if (!this.level || !source || (source.kind !== 'platform' && source.kind !== 'orbe')) return;
+        if (!this.level || !source || isDoor(source.kind)) return;
         const entity = this.level.add(source.kind, {
             ...source.data,
             id: this.level.newId(source.kind),
@@ -406,7 +425,7 @@ export default class LevelEditor implements EditorActions {
             return;
         }
 
-        const hit = this.level.pick(p, this.selected);
+        const hit = this.level.pick(p, this.selected, this.setsLocked);
         this.select(hit ?? null);
         if (hit) {
             const { x, y } = hit.data.position;

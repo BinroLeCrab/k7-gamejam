@@ -19,6 +19,11 @@ export interface SpriteDesc {
     position: Vec2;
     /** Échelle uniforme appliquée à la taille de la frame. 1 par défaut. */
     scale?: number;
+    /**
+     * Profondeur (coordonnée z) : utilisée par les décors (sets).
+     * Négatif : derrière les plateformes (z = 0) ; positif : devant. Doit rester sous la caméra (z = 5).
+     */
+    zIndex?: number;
 }
 
 export type PlatformType = 'static' | 'moving';
@@ -73,12 +78,15 @@ export interface LevelDesc {
     exit: DoorDesc;
     platforms: PlatformDesc[];
     orbes: OrbeDesc[];
-    /** Image de fond, optionnelle : sprite décoratif sans collision, dessiné derrière tout le reste. */
-    background?: SpriteDesc;
+    /** Décors : sprites sans collision, placés en profondeur via zIndex. */
+    sets?: SpriteDesc[];
 }
 
-/** Profondeur du fond : derrière les plateformes (z = 0) et la grille de l'éditeur. */
-export const BACKGROUND_Z = -0.5;
+/** Profondeur par défaut d'un décor : derrière les plateformes. */
+export const DEFAULT_SET_Z = -1;
+/** Bornes du zIndex d'un décor (la caméra est en z = 5, near = 0.1). */
+export const SET_Z_MIN = -50;
+export const SET_Z_MAX = 4;
 
 export const DEFAULT_SCALE = 1;
 

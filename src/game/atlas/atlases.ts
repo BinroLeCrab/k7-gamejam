@@ -17,7 +17,7 @@ export const atlases: AtlasResource[] = [
     },
     {
         name: 'bg',
-        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/bg.png`,
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/bgs.png`,
         atlasData: bgAtlas,
     },
 ];

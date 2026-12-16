@@ -210,7 +210,11 @@ function validateDesc(desc) {
         typeof s.position?.y === 'number';
     if (!isSprite(desc.entry)) return 'Porte d’entrée invalide.';
     if (!isSprite(desc.exit)) return 'Porte de sortie invalide.';
-    if (desc.background !== undefined && !isSprite(desc.background)) return 'Fond invalide.';
+    if (desc.sets !== undefined) {
+        if (!Array.isArray(desc.sets) || !desc.sets.every(isSprite)) return 'Décors invalides.';
+        const badZ = desc.sets.find((s) => s.zIndex !== undefined && !(typeof s.zIndex === 'number' && s.zIndex >= -50 && s.zIndex <= 4));
+        if (badZ) return `Décor ${badZ.id} : zIndex hors limites (-50 à 4).`;
+    }
     if (!Array.isArray(desc.platforms) || !desc.platforms.every(isSprite)) return 'Plateformes invalides.';
     if (!Array.isArray(desc.orbes) || !desc.orbes.every(isSprite)) return 'Orbes invalides.';
     for (const p of desc.platforms) {
@@ -226,9 +230,7 @@ function validateDesc(desc) {
             if (!['linear', 'inOut'].includes(m.ease)) return `Plateforme ${p.id} : easing inconnu.`;
         }
     }
-    const ids = [desc.entry, desc.exit, ...desc.platforms, ...desc.orbes, ...(desc.background ? [desc.background] : [])].map(
-        (s) => s.id,
-    );
+    const ids = [desc.entry, desc.exit, ...desc.platforms, ...desc.orbes, ...(desc.sets ?? [])].map((s) => s.id);
     if (new Set(ids).size !== ids.length) return 'Des identifiants sont en double.';
     return null;
 }
@@ -239,13 +241,14 @@ function validateDesc(desc) {
 
 const KEY_ORDER = [
     'name',
-    'background',
+    'sets',
     'id',
     'type',
     'spriteName',
     'atlasName',
     'position',
     'scale',
+    'zIndex',
     'color',
     'movement',
     'path',
@@ -263,7 +266,7 @@ const KEY_ORDER = [
 export function generateDescription(desc) {
     const clean = {
         name: desc.name,
-        background: desc.background ? pickSprite(desc.background, false) : undefined,
+        sets: desc.sets?.length ? desc.sets.map((s) => ({ ...pickSprite(s, false), zIndex: round(s.zIndex ?? -1) })) : undefined,
         entry: pickSprite(desc.entry, false),
         exit: pickSprite(desc.exit, false),
         platforms: desc.platforms.map(pickPlatform),

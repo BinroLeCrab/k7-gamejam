@@ -3,9 +3,11 @@ import Sprite from '../game/objects/Sprite';
 import { webgl } from '../../main';
 import type { K7Color } from '../constant/K7';
 import {
-    BACKGROUND_Z,
     DEFAULT_MOVEMENT,
     DEFAULT_SCALE,
+    DEFAULT_SET_Z,
+    SET_Z_MAX,
+    SET_Z_MIN,
     DoorDesc,
     OrbeDesc,
     PlatformDesc,
@@ -16,21 +18,21 @@ import {
 } from '../game/levels/types';
 import { createRoute, routePoints, sampleRoute } from '../game/objects/movement';
 
-export type EntityKind = 'platform' | 'orbe' | 'entry' | 'exit' | 'background';
+export type EntityKind = 'platform' | 'orbe' | 'entry' | 'exit' | 'set';
 
 export const KIND_LABELS: Record<EntityKind, string> = {
     platform: 'Plateforme',
     orbe: 'Orbe',
     entry: "Porte d'entrée",
     exit: 'Porte de sortie',
-    background: 'Fond',
+    set: 'Décor',
 };
 
 /** Les portes n'ont pas de couleur et ne peuvent pas être supprimées. */
 export const isDoor = (kind: EntityKind) => kind === 'entry' || kind === 'exit';
 
 /** Objets sans couleur K7 (toujours visibles en jeu). */
-export const isColorless = (kind: EntityKind) => isDoor(kind) || kind === 'background';
+export const isColorless = (kind: EntityKind) => isDoor(kind) || kind === 'set';
 
 /** Données éditables d'un objet du niveau (union des champs de PlatformDesc, OrbeDesc et DoorDesc). */
 export interface EntityData {
@@ -44,6 +46,8 @@ export interface EntityData {
     type?: PlatformType;
     /** Plateformes uniquement : conservé même en statique pour pouvoir rebasculer sans perdre le trajet. */
     movement?: PlatformMovement;
+    /** Décors uniquement : profondeur (coordonnée z). */
+    zIndex?: number;
 }
 
 const OUTLINE_COLORS: Record<string, number> = {
@@ -53,7 +57,7 @@ const OUTLINE_COLORS: Record<string, number> = {
     all: 0x888888,
     entry: 0x00e5ff,
     exit: 0xff4dff,
-    background: 0x9b6bff,
+    set: 0x9b6bff,
     selected: 0xffd400,
 };
 const PATH_COLOR = 0xff9f1c;
@@ -61,7 +65,7 @@ const HANDLE_SIZE = 0.2;
 
 /** Profondeur par type : les orbes passent devant les portes, devant les plateformes. */
 const KIND_Z: Record<EntityKind, number> = {
-    background: BACKGROUND_Z,
+    set: DEFAULT_SET_Z, // remplacé par le zIndex du décor
     platform: 0,
     entry: 0.01,
     exit: 0.01,
@@ -116,8 +120,9 @@ export default class EditorEntity {
             movement: data.movement ? cloneMovement(data.movement) : undefined,
         };
         if (kind === 'platform') this.data.type ??= 'static';
+        if (kind === 'set') this.data.zIndex ??= DEFAULT_SET_Z;
         this.sprite = new Sprite({ ...this.data, color: isColorless(kind) ? 'all' : data.color, alwaysVisible: true });
-        this.sprite.mesh.position.z = KIND_Z[kind];
+        this.sprite.mesh.position.z = this.z;
 
         // Contour d'un carré unité, mis à l'échelle de l'objet (LineSegments : supporté par WebGPU)
         const geometry = new THREE.BufferGeometry().setFromPoints(rectSegments(0, 0, 1, 1, 0));
@@ -128,6 +133,11 @@ export default class EditorEntity {
 
     get id() {
         return this.data.id;
+    }
+
+    /** Profondeur de rendu : le zIndex pour un décor, une valeur fixe par type sinon. */
+    get z() {
+        return this.kind === 'set' ? (this.data.zIndex ?? DEFAULT_SET_Z) : KIND_Z[this.kind];
     }
 
     get isMoving() {
@@ -157,6 +167,15 @@ export default class EditorEntity {
         if (isColorless(this.kind)) return;
         this.data.color = color;
         this.sprite.color = color;
+        this.refresh();
+    }
+
+    setZIndex(zIndex: number) {
+        if (this.kind !== 'set') return;
+        // au-delà de SET_Z_MAX le décor passerait derrière la caméra
+        const z = THREE.MathUtils.clamp(zIndex, SET_Z_MIN, SET_Z_MAX);
+        this.data.zIndex = z;
+        this.sprite.mesh.position.z = z;
         this.refresh();
     }
 
@@ -233,7 +252,7 @@ export default class EditorEntity {
 
     private updateOutline() {
         const t = this.sprite.getTransform();
-        this.outline.position.set(t.x, t.y, KIND_Z[this.kind] + 0.005);
+        this.outline.position.set(t.x, t.y, this.z + 0.005);
         // légèrement plus grand que le sprite, sinon le trait est masqué par ses bords
         const pad = this.selected ? 0.06 : 0.03;
         this.outline.scale.set(t.w + pad, t.h + pad, 1);
@@ -241,7 +260,7 @@ export default class EditorEntity {
         (this.outline.material as THREE.LineBasicMaterial).color.setHex(OUTLINE_COLORS[key]);
         // le contour sélectionné passe devant tout ; celui du fond reste discret
         this.outline.renderOrder = this.selected ? 10 : 1;
-        const opacity = this.dimmed ? 0.2 : this.kind === 'background' && !this.selected ? 0.4 : 1;
+        const opacity = this.dimmed ? 0.2 : this.kind === 'set' && !this.selected ? 0.4 : 1;
         (this.outline.material as THREE.Material).opacity = opacity;
     }
 
@@ -302,6 +321,7 @@ export default class EditorEntity {
     toDesc(): PlatformDesc | OrbeDesc | DoorDesc | SpriteDesc {
         const { id, spriteName, atlasName, position, scale, color } = this.data;
         const base = { id, spriteName, atlasName, position: { ...position }, scale: scale ?? DEFAULT_SCALE };
+        if (this.kind === 'set') return { ...base, zIndex: this.data.zIndex ?? DEFAULT_SET_Z };
         if (isColorless(this.kind)) return base;
         if (this.kind === 'orbe') return { ...base, color };
         const platform: PlatformDesc = { ...base, color, type: this.data.type ?? 'static' };

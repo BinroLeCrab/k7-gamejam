@@ -3,13 +3,40 @@ import { LevelDesc } from '../types';
 // Fichier généré par l'éditeur de niveaux (/editor).
 const level: LevelDesc = {
     name: 'level-0',
-    background: {
-        id: 'bg',
-        spriteName: 'level.png',
-        atlasName: 'bg',
-        position: { x: 10.5, y: 3.5 },
-        scale: 10,
-    },
+    sets: [
+        {
+            id: 'bg-0',
+            spriteName: '3.png',
+            atlasName: 'bg',
+            position: { x: 5, y: 2.75 },
+            scale: 15,
+            zIndex: -4,
+        },
+        {
+            id: 'set-rus2gk',
+            spriteName: '1.png',
+            atlasName: 'bg',
+            position: { x: 4.75, y: 2.75 },
+            scale: 15,
+            zIndex: -2,
+        },
+        {
+            id: 'set-79kgbg',
+            spriteName: '2.png',
+            atlasName: 'bg',
+            position: { x: 4.75, y: 2.75 },
+            scale: 15,
+            zIndex: -3,
+        },
+        {
+            id: 'set-mprw87',
+            spriteName: '0.png',
+            atlasName: 'bg',
+            position: { x: 4.75, y: 2.75 },
+            scale: 15,
+            zIndex: 1,
+        },
+    ],
     entry: {
         id: 'entry-sym151',
         spriteName: 'Rectangle 5.png',
