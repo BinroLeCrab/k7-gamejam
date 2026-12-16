@@ -176,6 +176,22 @@ const level: LevelDesc = {
             scale: 1,
             color: 'green',
         },
+        {
+            id: 'orbe-3508oh',
+            spriteName: 'Rectangle 3.png',
+            atlasName: 'testAtlas',
+            position: { x: -1.75, y: -0.25 },
+            scale: 1,
+            color: 'all',
+        },
+        {
+            id: 'orbe-843hyb',
+            spriteName: 'Rectangle 3.png',
+            atlasName: 'testAtlas',
+            position: { x: -0.25, y: -0.25 },
+            scale: 1,
+            color: 'all',
+        },
     ],
 };
 

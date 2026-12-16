@@ -39,6 +39,24 @@ body > canvas {
     position: absolute;
     bottom: 10px;
     left: 10px;
+
+    font-size: 20px;
+
+    &__orbes {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+
+        &.no-orbes {
+            opacity: 0.5;
+        }
+
+        .orbes__icon {
+            width: 42px;
+            height: 42px;
+            background: url('./icons/orbe.png') no-repeat center center;
+        }
+    }
 }
 
 .ui-debug {
