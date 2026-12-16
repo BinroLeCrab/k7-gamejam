@@ -32,9 +32,9 @@ export default class AtlasManager extends EventEmitter {
 
     async startLoading() {
         const promises = atlases.map(async (source) => {
-          const file = await this.loaders.textureLoader.loadAsync(source.resourcePath);
-          file.colorSpace = THREE.SRGBColorSpace
-            this.sourceLoaded(source, file);
+            const file = await this.loaders.textureLoader?.loadAsync(source.resourcePath);
+            file!.colorSpace = THREE.SRGBColorSpace
+            this.sourceLoaded(source, file!);
         });
 
         await Promise.all(promises);

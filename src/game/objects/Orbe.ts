@@ -7,6 +7,9 @@ export default class Orbe extends Sprite {
     hasBeenCollected: boolean = false;
 
     constructor(desc: OrbeDesc, options: { alwaysVisible?: boolean } = {}) {
+
+        desc.scale = 5;
+
         super({ ...desc, ...options });
     }
 
