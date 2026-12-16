@@ -3,6 +3,7 @@ import { Pane } from 'tweakpane';
 import MainScene from './MainScene';
 import Game from '../game/Game';
 import type LevelEditor from '../editor/LevelEditor';
+import TransitionObject from '../game/objects/TransitionObject';
 
 export type AppMode = 'game' | 'editor';
 
@@ -16,6 +17,7 @@ export default class WebGLApp {
     declare scene: MainScene;
     declare game: Game;
     declare editor: LevelEditor;
+    declare transitionObj: TransitionObject
     mode: AppMode = 'game';
 
     constructor(options = {}) {
@@ -28,6 +30,7 @@ export default class WebGLApp {
         this.renderer = await this.createRenderer();
         this.debugger = this.createDebugger();
         this.scene = this.createMainScene();
+        this.transitionObj = new TransitionObject();
 
         if (mode === 'editor') {
             // Chargé à la demande : l'éditeur n'alourdit pas le jeu

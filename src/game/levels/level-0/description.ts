@@ -11,7 +11,7 @@ const level: LevelDesc = {
             position: { x: 5, y: 2.75 },
             scale: 15,
             zIndex: -4,
-            color: 'red'
+            color: 'red',
         },
         {
             id: 'set-rus2gk',
@@ -20,7 +20,7 @@ const level: LevelDesc = {
             position: { x: 4.75, y: 2.75 },
             scale: 15,
             zIndex: -2,
-            color: 'green'
+            color: 'green',
         },
         {
             id: 'set-79kgbg',
@@ -29,7 +29,7 @@ const level: LevelDesc = {
             position: { x: 4.75, y: 2.75 },
             scale: 15,
             zIndex: -3,
-            color: 'all'
+            color: 'all',
         },
         {
             id: 'set-mprw87',
@@ -38,7 +38,7 @@ const level: LevelDesc = {
             position: { x: 4.75, y: 2.75 },
             scale: 15,
             zIndex: 1,
-            color: 'blue'
+            color: 'blue',
         },
     ],
     entry: {
@@ -98,7 +98,7 @@ const level: LevelDesc = {
             type: 'static',
             spriteName: 'Rectangle 4.png',
             atlasName: 'testAtlas',
-            position: { x: -5.25, y: -2 },
+            position: { x: -5, y: -2 },
             scale: 2.96,
             color: 'all',
         },

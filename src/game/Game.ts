@@ -6,7 +6,6 @@ import Time from '../utils/Time';
 import { LevelManager } from './levels/LevelManager';
 
 export default class Game {
-
     static instance: Game | null = null;
     declare layerManager: LayerManager;
     declare playerController: PlayerController;
@@ -33,6 +32,7 @@ export default class Game {
         this.layerManager = new LayerManager();
         this.levelManager = new LevelManager();
         this.playerController = new PlayerController();
+
       this.createCharacter();
       this.levelManager.init();
         this.isPlaying = true;

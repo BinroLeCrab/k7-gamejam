@@ -9,13 +9,10 @@ export class LevelManager extends EventEmitter {
     declare currentLevel: Level;
     levels: Level[] = [];
     isLevelReady = true;
-    transitionElem: HTMLDivElement | null;
 
     constructor() {
         super();
         this.createLevels();
-        this.transitionElem = document.querySelector('#transition')!;
-        this.transitionElem.style.opacity = '0';
         this.createDebugFolder();
     }
 
@@ -46,9 +43,7 @@ export class LevelManager extends EventEmitter {
         this.currentLevel.createLevel();
 
         //todo faire une transition plus tard
-        gsap.to(this.transitionElem, {
-            opacity: 0,
-        });
+        webgl.transitionObj.transitionOut()
         this.trigger('onLevelLoaded', [this.currentLevel]);
         this.isLevelReady = true;
     }
@@ -64,10 +59,7 @@ export class LevelManager extends EventEmitter {
 
     onLevelCompleted() {
         this.isLevelReady = false;
-        gsap.to(this.transitionElem, {
-            opacity: 1,
-            onComplete: this.loadNextLevel,
-        });
+        webgl.transitionObj.transitionIn(this.loadNextLevel)
     }
 
     /**

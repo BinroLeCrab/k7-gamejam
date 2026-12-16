@@ -40,6 +40,18 @@ export default class AtlasManager extends EventEmitter {
         await Promise.all(promises);
     }
 
+    private textures = new Map<string, THREE.Texture>();
+
+    /** Charge une texture hors atlas une seule fois (les appels suivants renvoient la même instance). */
+    loadTexture(srcPath: string) {
+        let file = this.textures.get(srcPath);
+        if (!file) {
+            file = this.loaders.textureLoader!.load(srcPath);
+            this.textures.set(srcPath, file);
+        }
+        return file;
+    }
+
     sourceLoaded(source: AtlasResource, file: THREE.Texture) {
         this.items[source.name] = { texture: file, atlas: source.atlasData };
         this.loaded++;

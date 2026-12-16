@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import Game from '../Game';
-import { texture, uv, vec2 } from 'three/tsl';
+import gsap from 'gsap';
+import { smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
 import { webgl } from '../../../main';
 import { K7 } from '../../constant/K7';
 import type { K7Color } from '../../constant/K7';
@@ -24,6 +25,8 @@ export default class Sprite {
     declare texture: THREE.Texture;
     declare mesh: THREE.Mesh;
     declare private transform: AABB;
+    /** Pinceau qui découpe l'apparition / la disparition (null : pas de transition). */
+    transitionTexture: THREE.Texture | null = null;
 
     id: string;
     spriteName: string;
@@ -34,6 +37,19 @@ export default class Sprite {
     alwaysVisible: boolean;
     inXY: THREE.Vector2Like;
     private listensToLayers = false;
+
+    /** Réglages de transition communs à tous les sprites (modifiables dans le panneau de debug). */
+    static transition = {
+        duration: 0.6,
+        /** Largeur du bord adouci de la découpe (0 : bord net). */
+        softness: uniform(0.15),
+        /** Taille du pinceau par rapport au plus grand côté du sprite (≥ 1.42 : les coins sont couverts par le tourbillon). */
+        brushScale: uniform(1.5),
+    };
+    private static transitionDebugReady = false;
+
+    /** UNIFORMS : 0 = caché, 1 = affiché. */
+    transitionProgress = uniform(1);
 
     constructor(options: SpriteOptions) {
         this.id = options.id;
@@ -48,18 +64,36 @@ export default class Sprite {
 
     /** Crée le mesh et l'ajoute à la scène : à appeler après le constructeur (les sous-classes ont alors leurs champs initialisés). */
     init() {
+        const hasLayer = this.color !== 'all' && !this.alwaysVisible;
+        // avant createSprite() : createMaterial() en a besoin
+        if (hasLayer) this.transitionTexture = Sprite.getTransitionTexture();
+
         this.createSprite();
         this.setPosition(this.inXY.x, this.inXY.y);
 
-        if (this.color === 'all' || this.alwaysVisible) {
-            return;
-        }
+        if (!hasLayer) return;
 
         const layerManager = Game.instance?.layerManager;
         if (!layerManager) return;
         layerManager.on('layer-changed', this.onLayerChanged);
         this.listensToLayers = true;
+        // état initial sans animation
         this.toggleVisibility(layerManager.currentLayer ?? null, layerManager.savedLayer ?? null);
+        gsap.killTweensOf(this.transitionProgress);
+        this.transitionProgress.value = this.visible ? 1 : 0;
+        this.mesh.visible = this.visible;
+    }
+
+    private static getTransitionTexture() {
+        const tex = Game.instance!.atlasManager.loadTexture('textures/transi_brush.png');
+        if (!Sprite.transitionDebugReady && webgl.mode !== 'editor') {
+            Sprite.transitionDebugReady = true;
+            const folder = webgl.debugger.addFolder({ title: 'Transition des calques', expanded: false });
+            folder.addBinding(Sprite.transition, 'duration', { min: 0, max: 2, step: 0.05 });
+            folder.addBinding(Sprite.transition.softness, 'value', { label: 'softness', min: 0.01, max: 0.5, step: 0.01 });
+            folder.addBinding(Sprite.transition.brushScale, 'value', { label: 'brushScale', min: 0.5, max: 4, step: 0.05 });
+        }
+        return tex;
     }
 
     setPosition(x: number, y: number) {
@@ -95,11 +129,9 @@ export default class Sprite {
             (currentLayer != null && K7[currentLayer] === this.color) ||
             (savedLayer != null && K7[savedLayer] === this.color)
         ) {
-            this.mesh.visible = true;
-            this.visible = true;
+            this.triggerDisplayAnim(true);
         } else {
-            this.mesh.visible = false;
-            this.visible = false;
+            this.triggerDisplayAnim(false);
         }
     }
 
@@ -143,10 +175,29 @@ export default class Sprite {
         const scale = vec2(w / aw, h / ah);
 
         const atlasUV = uv().mul(scale).add(offset);
+        const color = texture(this.texture, atlasUV);
 
         const material = new THREE.MeshBasicNodeMaterial();
-        material.colorNode = texture(this.texture, atlasUV);
         material.transparent = true;
+
+        if (!this.transitionTexture) {
+            material.colorNode = color;
+            return material;
+        }
+
+        // Pinceau (tourbillon) carré, centré sur le sprite et dimensionné sur son plus grand côté :
+        // il n'est pas déformé sur les formes allongées et couvre tout le sprite
+        const { softness, brushScale } = Sprite.transition;
+        const aspect = vec2(w / Math.max(w, h), h / Math.max(w, h));
+        const brushUV = uv().sub(0.5).mul(aspect).div(brushScale).add(0.5);
+        const brush = texture(this.transitionTexture, brushUV).r;
+
+        // progress 0 → 1 : le seuil descend de 1 à -softness, les zones claires du pinceau (le centre) apparaissent en premier
+        const threshold = this.transitionProgress.mul(softness.add(1)).oneMinus();
+        const reveal = smoothstep(threshold, threshold.add(softness), brush);
+
+        material.colorNode = color;
+        material.opacityNode = color.a.mul(reveal);
         return material;
     }
 
@@ -159,8 +210,30 @@ export default class Sprite {
         return this.transform;
     }
 
-    /** Retire le sprite de la scène et libère ses ressources GPU et ses abonnements. */
+    /**
+     * Affiche ou masque le sprite. La collision (visible) change tout de suite ; le mesh disparaît à la fin de l'animation.
+     */
+    triggerDisplayAnim(show: boolean) {
+        this.visible = show;
+        if (!this.transitionTexture) {
+            this.mesh.visible = show;
+            return;
+        }
+
+        gsap.killTweensOf(this.transitionProgress);
+        if (show) this.mesh.visible = true;
+        gsap.to(this.transitionProgress, {
+            value: show ? 1 : 0,
+            duration: Sprite.transition.duration,
+            ease: show ? 'power2.out' : 'power2.in',
+            onComplete: () => {
+                if (!show) this.mesh.visible = false;
+            },
+        });
+    }
+
     dispose() {
+        gsap.killTweensOf(this.transitionProgress);
         if (this.listensToLayers) {
             Game.instance?.layerManager?.off('layer-changed', this.onLayerChanged);
             this.listensToLayers = false;
