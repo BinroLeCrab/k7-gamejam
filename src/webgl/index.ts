@@ -43,6 +43,7 @@ export default class WebGLApp {
         } else {
             this.game = new Game();
             await this.game.init();
+            this.game.start();
         }
 
         this.resize();

@@ -1,5 +1,6 @@
 import WebGLApp from './src/webgl';
 import './src/style/app.scss';
+import Game from './src/game/Game';
 
 // L'éditeur de niveaux est servi sur /editor, uniquement en dev (il écrit dans src/ via le plugin Vite).
 const isEditor = import.meta.env.DEV && window.location.pathname.replace(/\/+$/, '') === '/editor';
@@ -14,3 +15,4 @@ if (import.meta.env.DEV) (window as any).webgl = webgl;
 if (import.meta.hot && !isEditor) {
     import.meta.hot.on('level-editor:saved', () => window.location.reload());
 }
+

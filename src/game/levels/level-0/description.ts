@@ -57,15 +57,6 @@ const level: LevelDesc = {
     },
     platforms: [
         {
-            id: 'platform-t8out6',
-            type: 'static',
-            spriteName: 'Rectangle 1.png',
-            atlasName: 'testAtlas',
-            position: { x: -2, y: -1 },
-            scale: 1,
-            color: 'red',
-        },
-        {
             id: 'platform-rpsgrn',
             type: 'static',
             spriteName: 'Rectangle 7.png',

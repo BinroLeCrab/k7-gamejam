@@ -1,6 +1,7 @@
 import { K7, K7Color, K7ColorStrict, K7Hues, k7ScreenColors } from "../constant/K7";
 import { hueFromRgb } from "../utils/Colors";
 import { EventEmitter } from "../utils/EventEmitter";
+import Game from "./Game";
 import inputManager from "./InputManager";
 
 export default class LayerManager extends EventEmitter {
@@ -16,6 +17,10 @@ export default class LayerManager extends EventEmitter {
         this.currentLayer = null;
         this.savedLayer = null;
         this.setupEventListeners();
+    }
+
+    gameIsPlaying(): boolean {
+        return Game.instance?.isPlaying ?? false;
     }
 
     updateUI() {
@@ -49,6 +54,9 @@ export default class LayerManager extends EventEmitter {
     }
 
     changeColor = (r: number, g: number, b: number) => {
+
+        if (!this.gameIsPlaying()) return;
+
         const hue = hueFromRgb(r, g, b);
 
         if (this.currentHue === hue && Math.abs(this.currentHue - hue) <= this.hueTolerance) return;

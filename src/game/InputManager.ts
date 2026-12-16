@@ -3,6 +3,7 @@ import { Axis } from "axis-api";
 import { AxisController, GamepadController, KeyboardController } from "../constant/ControllerProfile";
 import { EventEmitter } from "../utils/EventEmitter";
 import { AlternativeController } from "./AlternativeController";
+import Game from "./Game";
 
 class InputManager extends EventEmitter {
 
@@ -20,6 +21,10 @@ class InputManager extends EventEmitter {
         super();
         this.setupInput();
         this.setupEventListeners();
+    }
+
+    gameIsPlaying(): boolean {
+        return Game.instance?.isPlaying ?? false;
     }
 
     setupInput() {
@@ -70,38 +75,54 @@ class InputManager extends EventEmitter {
     setupEventListeners() {
 
         this.jumpButton.addEventListener("keydown", () => {
-            this.jumpButtonPressed = true;
-            this.trigger("jump");
+            if (this.gameIsPlaying()) {
+                this.jumpButtonPressed = true;
+                this.trigger("jump");
+            } else {
+                this.trigger("enter");
+            }
         });
 
         this.jumpButton.addEventListener("keyup", () => {
-            if (!this.jumpButtonPressed) {
-                return;
-            }
-            this.jumpButtonPressed = false;
-            this.trigger("jump-released");
+
+            if (this.gameIsPlaying()) {
+                if (!this.jumpButtonPressed) {
+                    return;
+                }
+                this.jumpButtonPressed = false;
+                this.trigger("jump-released");
+            };
+
         });
 
         this.saveColorButton.addEventListener("keydown", () => {
-            this.trigger("save-color");
+            if (this.gameIsPlaying()) {
+                this.trigger("save-color");
+            }
         });
 
         this.cameraButton.addEventListener("keydown", () => {
-            this.trigger("change-camera");
+            if (this.gameIsPlaying()) {
+                this.trigger("change-camera");
+            }
         });
 
         this.nextColorButton.addEventListener("keydown", () => {
             // if (this.k7Controller.connected) {
             //     return;
             // }
-            this.trigger("next-color");
+            if (this.gameIsPlaying()) {
+                this.trigger("next-color");
+            }
         });
 
         this.previousColorButton.addEventListener("keydown", () => {
             // if (this.k7Controller.connected) {
             //     return;
             // }
-            this.trigger("previous-color");
+            if (this.gameIsPlaying()) {
+                this.trigger("previous-color");
+            }
         });
 
         Axis.joystick1.addEventListener("joystick:move", (e: { position: { x: number } }) => {
