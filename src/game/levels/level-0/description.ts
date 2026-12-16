@@ -57,15 +57,6 @@ const level: LevelDesc = {
     },
     platforms: [
         {
-            id: 'platform-t8out6',
-            type: 'static',
-            spriteName: 'Rectangle 1.png',
-            atlasName: 'testAtlas',
-            position: { x: -2, y: -1 },
-            scale: 1,
-            color: 'red',
-        },
-        {
             id: 'platform-rpsgrn',
             type: 'static',
             spriteName: 'Rectangle 7.png',
@@ -175,6 +166,22 @@ const level: LevelDesc = {
             position: { x: 4.5, y: 5.25 },
             scale: 1,
             color: 'green',
+        },
+        {
+            id: 'orbe-3508oh',
+            spriteName: 'Rectangle 3.png',
+            atlasName: 'testAtlas',
+            position: { x: -1.75, y: -0.25 },
+            scale: 1,
+            color: 'all',
+        },
+        {
+            id: 'orbe-843hyb',
+            spriteName: 'Rectangle 3.png',
+            atlasName: 'testAtlas',
+            position: { x: -0.25, y: -0.25 },
+            scale: 1,
+            color: 'all',
         },
     ],
 };

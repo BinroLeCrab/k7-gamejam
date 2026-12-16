@@ -1,6 +1,7 @@
-import { K7, K7Color, K7ColorStrict, K7Hues } from "../constant/K7";
+import { K7, K7Color, K7ColorStrict, K7Hues, k7ScreenColors } from "../constant/K7";
 import { hueFromRgb } from "../utils/Colors";
 import { EventEmitter } from "../utils/EventEmitter";
+import Game from "./Game";
 import inputManager from "./InputManager";
 
 export default class LayerManager extends EventEmitter {
@@ -18,16 +19,20 @@ export default class LayerManager extends EventEmitter {
         this.setupEventListeners();
     }
 
+    gameIsPlaying(): boolean {
+        return Game.instance?.isPlaying ?? false;
+    }
+
     updateUI() {
         const currentColorElement = document.getElementById("current-color");
         const savedColorElement = document.getElementById("save-color");
 
         if (currentColorElement) {
-            currentColorElement.textContent = this.currentLayer !== null ? K7[this.currentLayer] : "";
+            currentColorElement.style.setProperty("--color", this.currentLayer !== null ? k7ScreenColors[this.currentLayer].color : "#211818");
         }
 
         if (savedColorElement) {
-            savedColorElement.textContent = this.savedLayer !== null ? K7[this.savedLayer] : "";
+            savedColorElement.style.setProperty("--color", this.savedLayer !== null ? k7ScreenColors[this.savedLayer].color : "#211818;");
         }
     }
 
@@ -49,6 +54,9 @@ export default class LayerManager extends EventEmitter {
     }
 
     changeColor = (r: number, g: number, b: number) => {
+
+        if (!this.gameIsPlaying()) return;
+
         const hue = hueFromRgb(r, g, b);
 
         if (this.currentHue === hue && Math.abs(this.currentHue - hue) <= this.hueTolerance) return;

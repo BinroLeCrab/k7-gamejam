@@ -12,16 +12,25 @@
         id="transition"></div>
     <canvas></canvas>
     <div id="ui">
-        <div class="ui-colors">
-            <p>current color: <span id="current-color"></span></p>
-            <p>save color: <span id="save-color"></span></p>
-        </div>
         <div class="ui-inventory">
-            <p>orbes: <span id="orbes-count"></span></p>
+            <div class="ui-inventory__orbes">
+                <div class="orbes__icon">
+                </div>
+                <span id="orbes-count">0</span>
+            </div>
+        </div>
+        <div class="ui-colors">
+            <div id="current-color"></div>
+            <div id="save-color"></div>
         </div>
         <div class="ui-debug">
             <p>K7 status: <span id="k7-status">disconnected</span></p>
         </div>
+    </div>
+    <div id="start-screen">
+        <h1>Le Voyage de Baluchon</h1>
+        <button id="start-button">Start</button>
+        <span>Appuyer sur <span class="key">Space</span></span>
     </div>
     <script type="module" src="/main.ts" defer></script>
 </body>

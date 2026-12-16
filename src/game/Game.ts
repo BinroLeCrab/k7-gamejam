@@ -1,3 +1,5 @@
+// @ts-ignore
+import { Axis } from "axis-api";
 import AtlasManager from './atlas/AltasManager';
 import LayerManager from "./LayerManager";
 import PlayerController from "./PlayerController";
@@ -33,10 +35,41 @@ export default class Game {
         this.levelManager = new LevelManager();
         this.playerController = new PlayerController();
 
-      this.createCharacter();
-      this.levelManager.init();
+        this.createCharacter();
+        this.levelManager.init();
+    }
+
+    start() {
         this.isPlaying = true;
     }
+
+    stop() {
+        this.isPlaying = false;
+    }
+
+    reset() {
+        this.init();
+    }
+
+    setupAxisListeners() {
+        // Exit game events
+        Axis.addEventListener("exit:attempted", this.exitAttemptedHandler);
+        Axis.addEventListener("exit:canceled", this.exitCanceledHandler);
+        Axis.addEventListener("exit:completed", this.exitCompletedHandler);
+    }
+
+    exitAttemptedHandler = () => {
+        this.stop();
+    }
+
+    exitCanceledHandler = () => {
+        this.start();
+    }
+
+    exitCompletedHandler = () => {
+        console.log("👋 Bye bye");
+    }
+
 
     async createAtlasLoader() {
         const atlasLoader = new AtlasManager();
@@ -50,6 +83,9 @@ export default class Game {
     }
 
     update() {
+
+        if (!this.isPlaying) return;
+
         this.playerController.update();
         this.levelManager.update();
         this.character.update();

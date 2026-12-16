@@ -1,0 +1,48 @@
+import { webgl } from "../../../main";
+import Game from "../Game";
+import inputManager from "../InputManager";
+
+export class StartScreen {
+    private startScreenElement: HTMLElement
+    private startButton: HTMLButtonElement
+    private isVisible: boolean = false;
+
+    constructor() {
+        this.startScreenElement = document.getElementById("start-screen") as HTMLElement;
+        this.startButton = document.getElementById("start-button") as HTMLButtonElement;
+
+        this.show();
+        this.addEventListeners();
+    }
+
+    addEventListeners() {
+        this.startButton.addEventListener("click", () => {
+            if (!this.isVisible) return;
+
+            webgl.transitionObj.transitionIn(this.hideAndStart);
+        });
+
+        inputManager.on("enter", () => {
+            if (!this.isVisible) return;
+
+            webgl.transitionObj.transitionIn(this.hideAndStart);
+        });
+    }
+
+    hideAndStart = () => {
+        this.hide();
+        Game.instance?.start();
+        webgl.transitionObj.transitionOut();
+    }
+
+    show() {
+        this.startScreenElement.classList.add("visible");
+        this.isVisible = true;
+    }
+
+    hide() {
+        this.startScreenElement.classList.remove("visible");
+        this.isVisible = false;
+    }
+
+}

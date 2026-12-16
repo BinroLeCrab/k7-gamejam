@@ -18,16 +18,29 @@ export default class PlayerController {
         this.setupEventListeners();
     }
 
+    gameIsPlaying(): boolean {
+        return Game.instance?.isPlaying ?? false;
+    }
+
     setupEventListeners() {
         // À adapter selon ce que ton InputManager envoie (je suppose un nombre entre -1 et 1,
         // avec 0 quand le joystick est relâché)
         inputManager.on('joystick-move', (x: number) => {
+
+            if (!this.gameIsPlaying()) return;
+
             this.joystickX = x;
         });
         inputManager.on('jump', () => {
+
+            if (!this.gameIsPlaying()) return;
+
             this.keys.space = true;
         });
         inputManager.on('jump-released', () => {
+
+            if (!this.gameIsPlaying()) return;
+
             this.keys.space = false;
         });
 
@@ -40,7 +53,7 @@ export default class PlayerController {
             this.keys.right = false;
             this.keys.space = false;
         });
-        Game.instance.levelManager.on('onLevelLoaded', this.onLevelLoaded);
+        Game.instance?.levelManager.on('onLevelLoaded', this.onLevelLoaded);
     }
     onLevelLoaded = (level: Level) => {
         this.moveCharacterToEntry(level);

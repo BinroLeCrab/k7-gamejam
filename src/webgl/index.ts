@@ -3,6 +3,7 @@ import { Pane } from 'tweakpane';
 import MainScene from './MainScene';
 import Game from '../game/Game';
 import type LevelEditor from '../editor/LevelEditor';
+import { StartScreen } from '../game/screen/StartScreen';
 import TransitionObject from '../game/objects/TransitionObject';
 
 export type AppMode = 'game' | 'editor';
@@ -17,7 +18,9 @@ export default class WebGLApp {
     declare scene: MainScene;
     declare game: Game;
     declare editor: LevelEditor;
-    declare transitionObj: TransitionObject
+    declare startScreen: StartScreen;
+    declare transitionObj: TransitionObject;
+
     mode: AppMode = 'game';
 
     constructor(options = {}) {
@@ -41,6 +44,7 @@ export default class WebGLApp {
             this.game = this.editor.game;
             await this.editor.init();
         } else {
+            this.startScreen = new StartScreen();
             this.game = new Game();
             await this.game.init();
         }
@@ -113,7 +117,7 @@ export default class WebGLApp {
      * Debug
      */
     createDebugger() {
-        const pane = new Pane({ title: 'WebGL App' });
+        const pane = new Pane({ title: 'WebGL App', expanded: false });
 
         return pane;
     }
