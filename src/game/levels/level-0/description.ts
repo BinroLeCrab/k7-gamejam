@@ -103,8 +103,8 @@ const level: LevelDesc = {
             color: 'red',
             movement: {
                 path: [
-                    { x: 0, y: 3 },
-                    { x: 4, y: 3 },
+                    { x: 0, y: 2.5 },
+                    { x: 3.5, y: 2.5 },
                 ],
                 speed: 0.7,
                 delay: 0,
@@ -143,11 +143,11 @@ const level: LevelDesc = {
         {
             id: 'platform-w7zpma',
             type: 'static',
-            spriteName: 'basique-bleu.png',
+            spriteName: 'plateforme.png',
             atlasName: 'platforms',
             position: { x: 6, y: 3 },
             scale: 4,
-            color: 'blue',
+            color: 'all',
         },
     ],
     orbes: [
