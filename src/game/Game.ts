@@ -6,6 +6,7 @@ import PlayerController from "./PlayerController";
 import Character from './objects/Character';
 import Time from '../utils/Time';
 import { LevelManager } from './levels/LevelManager';
+import AudioManager from "./AudioManager";
 
 export default class Game {
     static instance: Game | null = null;
@@ -13,6 +14,7 @@ export default class Game {
     declare playerController: PlayerController;
     declare levelManager: LevelManager;
     declare atlasManager: AtlasManager;
+    declare audioManager: AudioManager;
     declare time: Time
     public ppu = 1000;
     declare character: Character;
@@ -34,7 +36,7 @@ export default class Game {
         this.layerManager = new LayerManager();
         this.levelManager = new LevelManager();
         this.playerController = new PlayerController();
-
+        this.audioManager = new AudioManager();
         this.createCharacter();
         await this.levelManager.init();
     }
