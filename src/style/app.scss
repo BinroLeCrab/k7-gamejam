@@ -131,10 +131,11 @@ body > canvas {
             left: 50%;
             transform: translate(-50%, -50%);
             min-width: 18px;
-            width: 2vw;
+            width: 1.8vw;
             max-width: 48px;
             aspect-ratio: 1/1;
-            background-color: white;
+            background: url('/icons/polygon.svg') center center no-repeat;
+            background-size: contain;
             transition: 0.2s ease-in-out;
             filter: drop-shadow(0px 0px 4px white);
             z-index: 3;

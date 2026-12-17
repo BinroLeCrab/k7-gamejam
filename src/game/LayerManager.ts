@@ -25,8 +25,8 @@ export default class LayerManager extends EventEmitter {
     }
 
     updateUI() {
-        const colorWrapper = document.querySelector(".colors__wrapper");
-        const cursorElement = document.querySelector(".colors__cursor");
+        const colorWrapper = document.querySelector<HTMLElement>(".colors__wrapper");
+        const cursorElement = document.querySelector<HTMLElement>(".colors__cursor");
         const colorsElements = document.querySelectorAll(".colors__color");
         const currentColorElement = document.getElementById("current-color");
         const savedColorElement = document.getElementById("save-color");
@@ -40,6 +40,9 @@ export default class LayerManager extends EventEmitter {
         } else {
             cursorElement?.classList.remove("hide-cursor");
             const currentColor = K7[this.currentLayer];
+            const currentColorElement = document.querySelector(`.colors__color[data-color="${currentColor}"]`);
+            const position = currentColorElement ? currentColorElement.getBoundingClientRect().left - colorWrapper!.getBoundingClientRect().left + currentColorElement.getBoundingClientRect().width / 2 : 0;
+            cursorElement!.style.left = currentColorElement ? `${position}px` : "0px";
         }
 
         if (currentColorElement) {
