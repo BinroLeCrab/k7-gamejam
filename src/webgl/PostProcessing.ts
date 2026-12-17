@@ -27,6 +27,7 @@ export default class PostProcessing {
     scene: Scene,
     camera: Camera,
     debuggerPane: Pane) {
+
       this.pipeline = new RenderPipeline(renderer);
 
   		this.scenePass = pass(scene, camera);
@@ -132,8 +133,8 @@ export default class PostProcessing {
 
 	buildPipeline(): void {
 		this.pipeline.outputNode = this.sceneOutput
-			.add(this.bloomPass)
-			.add(this.filmPass as unknown as typeof this.sceneOutput);
+			// .add(this.bloomPass)
+			// .add(this.filmPass as unknown as typeof this.sceneOutput);
 
 		// Chain another pass after the bloom:
 		// this.pipeline.outputNode = this.sceneOutput
