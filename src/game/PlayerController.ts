@@ -36,8 +36,6 @@ export default class PlayerController {
 
             if (!this.gameIsPlaying()) return;
 
-            AudioManager.instance?.playSound('jump');
-
             this.keys.space = true;
         });
         inputManager.on('jump-released', () => {
