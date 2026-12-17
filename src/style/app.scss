@@ -51,7 +51,8 @@ body > canvas {
     overflow: hidden;
     padding: 24px;
     display: flex;
-    align-items: flex-end;
+    flex-direction: column;
+    align-items: center;
     justify-content: space-between;
 
     * {
@@ -149,6 +150,7 @@ body > canvas {
 
 .ui-inventory {
     font-size: 20px;
+    align-self: flex-start;
 
     &__orbes {
         display: flex;
@@ -169,8 +171,8 @@ body > canvas {
 
 .ui-debug {
     position: absolute;
-    top: 100px;
-    left: 10px;
+    top: 24px;
+    right: 24px;
 }
 
 #start-screen {
