@@ -3,7 +3,12 @@ import { LevelDesc } from '../types';
 // Fichier généré par l'éditeur de niveaux (/editor).
 const level: LevelDesc = {
     name: 'level-0',
-    setVariants: { neutral: 'gray', blue: 'blue' },
+    setVariants: {
+        neutral: 'gray',
+        purple: 'purple',
+        yellow: 'yellow',
+        blue: 'blue',
+    },
     sets: [
         {
             id: 'bg-0',

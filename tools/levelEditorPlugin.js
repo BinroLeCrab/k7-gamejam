@@ -218,7 +218,8 @@ function validateDesc(desc) {
     if (desc.setVariants !== undefined) {
         const v = desc.setVariants;
         if (!v || typeof v.neutral !== 'string' || !v.neutral) return 'Variantes des décors : la variante neutre est requise.';
-        const bad = ['red', 'green', 'blue'].find((k) => v[k] !== undefined && typeof v[k] !== 'string');
+        // les calques sont les couleurs K7 (src/constant/K7.ts) : on accepte toute clé, sans la coder ici
+        const bad = Object.keys(v).find((k) => v[k] !== undefined && typeof v[k] !== 'string');
         if (bad) return `Variantes des décors : valeur invalide pour « ${bad} ».`;
     }
     if (!Array.isArray(desc.platforms) || !desc.platforms.every(isSprite)) return 'Plateformes invalides.';
@@ -249,8 +250,8 @@ const KEY_ORDER = [
     'name',
     'setVariants',
     'neutral',
-    'red',
-    'green',
+    'purple',
+    'yellow',
     'blue',
     'sets',
     'id',
@@ -298,8 +299,9 @@ export function generateDescription(desc) {
 function pickSetVariants(v) {
     if (!v?.neutral) return undefined;
     const out = { neutral: v.neutral };
-    ['red', 'green', 'blue'].forEach((k) => {
-        if (v[k]) out[k] = v[k];
+    // une clé par couleur K7, quels que soient leurs noms (voir src/constant/K7.ts)
+    Object.entries(v).forEach(([k, value]) => {
+        if (k !== 'neutral' && typeof value === 'string' && value) out[k] = value;
     });
     return out;
 }
