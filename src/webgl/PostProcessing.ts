@@ -1,0 +1,118 @@
+import {
+	Camera,
+	RenderPipeline,
+	Scene,
+	TextureNode,
+	WebGPURenderer,
+} from "three/webgpu";
+import type { Pane } from "tweakpane";
+import { pass, uniform } from "three/tsl";
+import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
+import { film } from 'three/examples/jsm/tsl/display/FilmNode.js'
+
+
+export default class PostProcessing {
+	pipeline: RenderPipeline;
+	scenePass: ReturnType<typeof pass>;
+	sceneOutput: TextureNode;
+	declare bloomSettings: { strength: number; radius: number; threshold: number };
+	declare bloomPass: ReturnType<typeof bloom>;
+	declare filmSettings: { noiseIntensity: number; scanlineIntensity: number; scanlineCount: number };
+	declare filmPass: ReturnType<typeof film>;
+
+
+	constructor(renderer: WebGPURenderer, scene: Scene, camera: Camera, debuggerPane: Pane) {
+		this.pipeline = new RenderPipeline(renderer);
+		this.scenePass = pass(scene, camera);
+		this.sceneOutput = this.scenePass.getTextureNode("output");
+
+		this.createBloomPass();
+		this.createFilmPass();
+		this.createDebugFolder(debuggerPane);
+
+		// Add another effect by creating a dedicated method:
+		// this.createCustomPass();
+
+		this.buildPipeline();
+	}
+
+	createBloomPass(): void {
+		this.bloomSettings = {
+			strength: 0.33,
+			radius: 0,
+			threshold: 0.6,
+		};
+
+		this.bloomPass = bloom(
+			this.sceneOutput,
+			this.bloomSettings.strength,
+			this.bloomSettings.radius,
+			this.bloomSettings.threshold
+		);
+	}
+
+	createFilmPass(): void {
+		this.filmSettings = {
+			noiseIntensity: 1.09,
+			scanlineIntensity: 0.05,
+			scanlineCount: 4096,
+		};
+
+		const filmIntensity = uniform(this.filmSettings.noiseIntensity);
+
+		this.filmPass = film(
+			this.sceneOutput,
+			filmIntensity,
+		);
+	}
+
+	createDebugFolder(debuggerPane: Pane): void {
+		const folder = debuggerPane.addFolder({ title: "Bloom" });
+		folder.addBinding(this.bloomPass.strength, "value", {
+			label: "Intensité",
+			min: 0,
+			max: 3,
+			step: 0.01,
+		});
+		folder.addBinding(this.bloomPass.radius, "value", {
+			label: "Rayon",
+			min: 0,
+			max: 1,
+			step: 0.01,
+		});
+		folder.addBinding(this.bloomPass.threshold, "value", {
+			label: "Seuil",
+			min: 0,
+			max: 1,
+			step: 0.01,
+		});
+	}
+
+	// Example of an additional post-processing pass:
+	//
+	// createCustomPass() {
+	// 	this.customSettings = {
+	// 		// Add the effect parameters here.
+	// 	};
+	//
+	// 	this.customPass = customEffect(
+	// 		this.sceneOutput,
+	// 		// Pass the effect parameters here.
+	// 	);
+	// }
+
+	buildPipeline(): void {
+		this.pipeline.outputNode = this.sceneOutput
+			.add(this.bloomPass)
+			.add(this.filmPass as unknown as typeof this.sceneOutput);
+
+		// Chain another pass after the bloom:
+		// this.pipeline.outputNode = this.sceneOutput
+		// 	.add(this.bloomPass)
+		// 	.add(this.customPass);
+	}
+
+	render(): void {
+		this.pipeline.render();
+	}
+}

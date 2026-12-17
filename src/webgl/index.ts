@@ -5,6 +5,7 @@ import Game from '../game/Game';
 import type LevelEditor from '../editor/LevelEditor';
 import { StartScreen } from '../game/screen/StartScreen';
 import TransitionObject from '../game/objects/TransitionObject';
+import PostProcessing from './PostProcessing';
 
 export type AppMode = 'game' | 'editor';
 
@@ -20,6 +21,7 @@ export default class WebGLApp {
     declare editor: LevelEditor;
     declare startScreen: StartScreen;
     declare transitionObj: TransitionObject;
+    declare postProcessing: PostProcessing;
 
     mode: AppMode = 'game';
 
@@ -33,6 +35,12 @@ export default class WebGLApp {
         this.renderer = await this.createRenderer();
         this.debugger = this.createDebugger();
         this.scene = this.createMainScene();
+        this.postProcessing = new PostProcessing(
+            this.renderer,
+            this.scene,
+            this.scene.cameraManager.camera,
+            this.debugger,
+        );
         this.transitionObj = new TransitionObject();
 
         if (mode === 'editor') {
@@ -83,7 +91,7 @@ export default class WebGLApp {
     }
 
     render() {
-        this.renderer.render(this.scene, this.scene.cameraManager.camera);
+        this.postProcessing.render();
     }
 
     /**

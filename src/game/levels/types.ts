@@ -20,8 +20,8 @@ export interface SpriteDesc {
     /** Échelle uniforme appliquée à la taille de la frame. 1 par défaut. */
     scale?: number;
     /**
-     * Profondeur (coordonnée z) : utilisée par les décors (sets).
-     * Négatif : derrière les plateformes (z = 0) ; positif : devant. Doit rester sous la caméra (z = 5).
+     * Profondeur (coordonnée z) : 0 par défaut, négatif derrière les plateformes, positif devant.
+     * Doit rester sous la caméra (z = 5).
      */
     zIndex?: number;
     color?: K7Color
