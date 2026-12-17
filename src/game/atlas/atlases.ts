@@ -1,6 +1,7 @@
 import { testAtlas } from './imports/atlasDatas';
 import { baluchonAtlas } from './imports/baluchonAtlas';
 import { bgAtlas } from './imports/bgAtlas';
+import { doorAtlas } from './imports/doorAtlas';
 import { crystals } from './imports/crystals';
 import { orbesAtlas } from './imports/orbesAtlas';
 import { platformAtlas } from './imports/platformsAtlas';
@@ -35,6 +36,11 @@ export const atlases: AtlasResource[] = [
         atlasData: baluchonAtlas,
     },
     {
+        name: 'door',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/door.png`,
+        atlasData: doorAtlas,
+    },
+    {
         name: 'bgs',
         resourcePath: `${import.meta.env.BASE_URL}textures/atlases/yellow.png`,
         atlasData: yellowBgs,
@@ -44,7 +50,7 @@ export const atlases: AtlasResource[] = [
             gray: `${import.meta.env.BASE_URL}textures/atlases/gray.png`,
             blue: `${import.meta.env.BASE_URL}textures/atlases/blue.png`,
         },
-    },{
+    }, {
         name: 'crystals',
         resourcePath: `${import.meta.env.BASE_URL}textures/atlases/purple-crystals.png`,
         atlasData: crystals,
