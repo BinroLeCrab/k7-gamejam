@@ -142,6 +142,7 @@ const level: LevelDesc = {
             position: { x: -4, y: -1 },
             scale: 3,
             color: 'yellow',
+            hitbox: { x: -0.004, y: 0.219, w: 1.008, h: 0.562 },
         },
         {
             id: 'platform-wj9005',
@@ -151,6 +152,7 @@ const level: LevelDesc = {
             position: { x: -1.25, y: -1 },
             scale: 3,
             color: 'blue',
+            hitbox: { x: 0, y: 0.204, w: 0.999, h: 0.593 },
             movement: {
                 path: [
                     { x: 0, y: 3 },
@@ -170,6 +172,7 @@ const level: LevelDesc = {
             position: { x: -9.25, y: -2.25 },
             scale: 3,
             color: 'purple',
+            hitbox: { x: 0, y: 0.163, w: 0.999, h: 0.674 },
             movement: {
                 path: [
                     { x: 0, y: 3.25 },
@@ -190,6 +193,7 @@ const level: LevelDesc = {
             position: { x: 2.25, y: 0 },
             scale: 3,
             color: 'all',
+            hitbox: { x: 0.001, y: 0.188, w: 1.002, h: 0.624 },
         },
         {
             id: 'platform-18q27x',
