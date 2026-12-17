@@ -27,18 +27,30 @@ export class LevelManager extends EventEmitter {
         const requested = new URLSearchParams(window.location.search).get('level');
         const index = requested ? this.levels.findIndex((l) => l.name === requested) : -1;
         if (requested && index === -1) console.warn(`Niveau « ${requested} » introuvable, démarrage au premier.`);
-        this.loadLevel(Math.max(index, 0));
+        return this.loadLevel(Math.max(index, 0));
     }
 
     createLevels() {
         this.levels = levels.map((desc) => new Level(desc));
     }
 
-    loadLevel(index: number) {
+    /** Dernier chargement demandé : un chargement plus ancien qui se termine après est abandonné. */
+    private loadToken = 0;
+
+    async loadLevel(index: number) {
         const level = this.levels[index];
         if (!level) return;
 
+        // seules les variantes de décor de ce niveau sont en mémoire GPU
+        const token = ++this.loadToken;
+        const atlasManager = Game.instance!.atlasManager;
+        await atlasManager.loadVariants(level.variantNames);
+        if (token !== this.loadToken) return;
+        // envoi au GPU maintenant, sous l'écran de transition, plutôt qu'au premier changement de calque (saccade)
+        atlasManager.getVariantTextures(level.variantNames).forEach((t) => webgl.renderer.initTexture(t));
+
         this.currentLevel?.destroyLevel();
+        atlasManager.releaseVariantsExcept(level.variantNames);
         this.currentLevel = level;
         this.currentLevel.createLevel();
 
@@ -91,6 +103,6 @@ export class LevelManager extends EventEmitter {
     }
 
     update() {
-        this.currentLevel.update();
+        this.currentLevel?.update();
     }
 }

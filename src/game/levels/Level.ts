@@ -26,6 +26,11 @@ export default class Level {
         this.desc = desc;
     }
 
+    /** Variantes d'atlas utilisées par les décors du niveau (à charger avant createLevel). */
+    get variantNames() {
+        return Object.values(this.desc.setVariants ?? {}).filter((v): v is string => !!v);
+    }
+
     get name() {
         return this.desc.name;
     }

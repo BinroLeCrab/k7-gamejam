@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { mix, mx_fractal_noise_float, positionWorld, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
+import { mix, positionWorld, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
 import Sprite, { SpriteOptions } from './Sprite';
 import Game from '../Game';
 import { K7, type K7Color } from '../../constant/K7';
 import type { SetVariants } from '../levels/types';
 import { webgl } from '../../../main';
+import { createTileableNoiseTexture } from '../../utils/noiseTexture';
 
 /** Nœud de texture TSL dont on change l'image (.value) sans recompiler le matériau. */
 type TextureSlot = { value: THREE.Texture };
@@ -20,6 +21,7 @@ export default class Set extends Sprite {
     static noise = {
         /** Fréquence du bruit par unité monde (plus grand : taches plus petites). */
         scale: uniform(0.35),
+        /** Octaves de la texture de bruit (fixées à sa génération). */
         octaves: 4,
         /** Part du bruit dans la forme du front (0 : cercle parfait, 1 : taches sans direction). */
         amount: uniform(0.35),
@@ -42,6 +44,15 @@ export default class Set extends Sprite {
     }
     private static noiseDebugReady = false;
 
+    /** Cellules du réseau de bruit sur la largeur de la texture : à `scale` près, même motif que l'ancien bruit calculé. */
+    private static readonly NOISE_PERIOD = 4;
+    private static noiseTexture: THREE.Texture | null = null;
+    /** Texture de bruit partagée par tous les décors, générée au premier besoin. */
+    private static getNoiseTexture() {
+        Set.noiseTexture ??= createTileableNoiseTexture(256, Set.NOISE_PERIOD, Set.noise.octaves);
+        return Set.noiseTexture;
+    }
+
     /** Passage de la texture de départ (0) à celle d'arrivée (1), animé par gsap. */
     progress = uniform(1);
     private variants: SetVariants | undefined;
@@ -49,6 +60,11 @@ export default class Set extends Sprite {
     private variant: string | undefined;
     private fromNode!: TextureSlot;
     private toNode!: TextureSlot;
+    /** Hors transition : une seule lecture de texture (la variante affichée), sans bruit. */
+    private staticNode!: TextureSlot;
+    private staticMaterial: THREE.MeshBasicNodeMaterial | null = null;
+    /** Pendant une transition : deux variantes mélangées selon le front bruité. */
+    private transitionMaterial: THREE.MeshBasicNodeMaterial | null = null;
 
     constructor(o: SpriteOptions, variants?: SetVariants) {
         super(o);
@@ -64,6 +80,7 @@ export default class Set extends Sprite {
         super.init();
         // état initial sans animation (super.init() a pu lancer une transition vers le calque courant)
         this.showVariant(this.variant, false);
+        this.warmUpTransition();
         if (webgl.mode !== 'editor') this.setDebugObject();
     }
 
@@ -89,6 +106,11 @@ export default class Set extends Sprite {
         return Game.instance?.atlasManager.getVariantTexture(this.atlasName, variant) ?? this.texture;
     }
 
+    /**
+     * Crée les deux matériaux du décor et renvoie celui à afficher maintenant.
+     * Le matériau de transition (deux textures + bruit) ne sert que pendant les ~1 s d'une transition :
+     * le reste du temps, le matériau statique coûte une seule lecture de texture par pixel.
+     */
     createMaterial(): THREE.MeshBasicNodeMaterial {
         const { x, y, w, h } = this.frameSize;
         const { w: aw, h: ah } = this.atlasSize;
@@ -111,8 +133,9 @@ export default class Set extends Sprite {
         this.toNode = toTex;
 
         // Bruit en coordonnées monde : les décors superposés partagent le même motif
-        const { scale, octaves, amount, origin, radius } = Set.noise;
-        const noise = mx_fractal_noise_float(positionWorld.xy.mul(scale), octaves).mul(0.5).add(0.5).clamp(0, 1);
+        const { scale, amount, origin, radius } = Set.noise;
+        const noiseUV = positionWorld.xy.mul(scale).div(Set.NOISE_PERIOD);
+        const noise = texture(Set.getNoiseTexture(), noiseUV).r;
         // 0 à l'origine (centre bas de l'écran), 1 au coin le plus éloigné, front déformé par le bruit
         const distance = positionWorld.xy.sub(origin).length().div(radius).clamp(0, 1);
         const front = mix(distance, noise, amount);
@@ -121,10 +144,41 @@ export default class Set extends Sprite {
         const threshold = this.progress.mul(softness.add(1)).sub(softness);
         const mask = smoothstep(threshold, threshold.add(softness), front).oneMinus();
 
-        const material = new THREE.MeshBasicNodeMaterial();
-        material.colorNode = mix(fromTex, toTex, mask);
-        material.transparent = true;
-        return material;
+        const staticTex = texture(current, atlasUV);
+        this.staticNode = staticTex;
+
+        this.staticMaterial?.dispose();
+        this.transitionMaterial?.dispose();
+        this.transitionMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true });
+        this.transitionMaterial.colorNode = mix(fromTex, toTex, mask);
+        this.staticMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true });
+        this.staticMaterial.colorNode = staticTex;
+
+        return this.isTransitioning ? this.transitionMaterial : this.staticMaterial;
+    }
+
+    private get isTransitioning() {
+        return gsap.isTweening(this.progress);
+    }
+
+    /** Pendant une transition : matériau bruité. Sinon : matériau statique sur la texture affichée. */
+    private useTransitionMaterial(on: boolean) {
+        if (!this.mesh || !this.staticMaterial || !this.transitionMaterial) return;
+        if (!on) this.staticNode.value = this.progress.value >= 0.5 ? this.toNode.value : this.fromNode.value;
+        this.mesh.material = on ? this.transitionMaterial : this.staticMaterial;
+    }
+
+    /**
+     * Affiche le matériau de transition pendant les deux premières frames :
+     * son shader est compilé au chargement du niveau plutôt qu'au premier changement de calque (saccade).
+     */
+    private warmUpTransition() {
+        this.useTransitionMaterial(true);
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                if (!this.isTransitioning) this.useTransitionMaterial(false);
+            }),
+        );
     }
 
     /** Le décor reste visible : seule sa variante dépend des calques (le calque courant prime sur le sauvegardé). */
@@ -137,20 +191,28 @@ export default class Set extends Sprite {
         const target = this.textureFor(variant);
         const changed = variant !== this.variant;
         this.variant = variant;
-        gsap.killTweensOf(this.progress);
 
         if (!animate) {
+            gsap.killTweensOf(this.progress);
             this.fromNode.value = target;
             this.toNode.value = target;
             this.progress.value = 1;
+            this.useTransitionMaterial(false);
             return;
         }
+        // même variante : une transition déjà lancée vers elle continue
         if (!changed) return;
+        gsap.killTweensOf(this.progress);
 
         // texture qui occupe la majeure partie du décor (une transition peut être en cours)
         const showingTo = this.progress.value >= 0.5;
         const current = showingTo ? this.toNode.value : this.fromNode.value;
-        const tween = { duration: Set.noise.duration, ease: 'sine.inOut' };
+        const tween = {
+            duration: Set.noise.duration,
+            ease: 'sine.inOut',
+            onComplete: () => this.useTransitionMaterial(false),
+        };
+        this.useTransitionMaterial(true);
 
         if (target === current) {
             // retour vers la texture déjà dominante : on termine la transition dans son sens
@@ -186,6 +248,9 @@ export default class Set extends Sprite {
 
     dispose() {
         gsap.killTweensOf(this.progress);
+        this.staticMaterial?.dispose();
+        this.transitionMaterial?.dispose();
+        this.staticMaterial = this.transitionMaterial = null;
         super.dispose();
     }
 }

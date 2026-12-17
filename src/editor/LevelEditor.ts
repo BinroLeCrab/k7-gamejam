@@ -48,6 +48,8 @@ export default class LevelEditor implements EditorActions {
     async init() {
         document.body.classList.add('editor-mode');
         this.game.atlasManager = await this.game.createAtlasLoader();
+        // l'éditeur peut afficher n'importe quelle variante : toutes chargées
+        await this.game.atlasManager.loadVariants(this.game.atlasManager.variantNames);
         this.viewport = new EditorViewport();
         this.ui = new EditorUI(this);
         this.ui.setLayerPreview(this.layerPreview);

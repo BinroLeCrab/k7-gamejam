@@ -36,7 +36,7 @@ export default class Game {
         this.playerController = new PlayerController();
 
         this.createCharacter();
-        this.levelManager.init();
+        await this.levelManager.init();
     }
 
     start() {

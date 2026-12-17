@@ -6,6 +6,7 @@ import type LevelEditor from '../editor/LevelEditor';
 import { StartScreen } from '../game/screen/StartScreen';
 import TransitionObject from '../game/objects/TransitionObject';
 import PostProcessing from './PostProcessing';
+import PerfOverlay from './PerfOverlay';
 
 export type AppMode = 'game' | 'editor';
 
@@ -22,6 +23,7 @@ export default class WebGLApp {
     declare startScreen: StartScreen;
     declare transitionObj: TransitionObject;
     declare postProcessing: PostProcessing;
+    perfOverlay: PerfOverlay | null = null;
 
     mode: AppMode = 'game';
 
@@ -42,6 +44,7 @@ export default class WebGLApp {
             this.debugger,
         );
         this.transitionObj = new TransitionObject();
+        if (PerfOverlay.isEnabled(mode)) this.perfOverlay = new PerfOverlay(this.renderer);
 
         if (mode === 'editor') {
             // Chargé à la demande : l'éditeur n'alourdit pas le jeu
@@ -65,6 +68,8 @@ export default class WebGLApp {
     async createRenderer() {
         const renderer = new WebGPURenderer({
             canvas: document.querySelector('canvas')!, //FIXME:
+            // mesure exacte du temps GPU pour le compteur de performances (si le GPU le permet)
+            trackTimestamp: PerfOverlay.isEnabled(this.mode),
         });
         await renderer.init();
         return renderer;
@@ -91,7 +96,8 @@ export default class WebGLApp {
     }
 
     render() {
-        this.postProcessing.render();
+        if (this.perfOverlay) this.perfOverlay.measure(() => this.postProcessing.render());
+        else this.postProcessing.render();
     }
 
     /**
