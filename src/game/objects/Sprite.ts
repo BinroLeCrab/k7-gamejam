@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import Game from '../Game';
 import gsap from 'gsap';
-import { smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
+import { diffuseColor, mrt, smoothstep, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import { webgl } from '../../../main';
 import { K7 } from '../../constant/K7';
 import type { K7Color } from '../../constant/K7';
-import { AABB, DEFAULT_SCALE, Vec2 } from '../levels/types';
+import { AABB, DEFAULT_BLOOM_INTENSITY, DEFAULT_SCALE, Vec2 } from '../levels/types';
 
 export interface SpriteOptions {
     id: string;
@@ -18,6 +18,8 @@ export interface SpriteOptions {
     zIndex?: number;
     /** Ignore les calques K7 : le sprite reste toujours visible (utilisé par l'éditeur). */
     alwaysVisible?: boolean;
+    /** Part du sprite envoyée au bloom (0 : aucun bloom). 1 par défaut. */
+    bloomIntensity?: number;
 }
 
 export default class Sprite {
@@ -38,6 +40,8 @@ export default class Sprite {
     visible: boolean = true;
     alwaysVisible: boolean;
     inXY: THREE.Vector2Like;
+    /** Part du sprite envoyée au bloom, écrite dans la sortie MRT « bloomIntensity » (voir PostProcessing). */
+    bloomIntensity = uniform(DEFAULT_BLOOM_INTENSITY);
     private listensToLayers = false;
 
     /** Réglages de transition communs à tous les sprites (modifiables dans le panneau de debug). */
@@ -63,6 +67,7 @@ export default class Sprite {
         this.transform = { x: 0, y: 0, w: 0, h: 0 };
         this.alwaysVisible = options.alwaysVisible ?? false;
         this.inXY = { ...options.position };
+        if (options.bloomIntensity !== undefined) this.bloomIntensity.value = options.bloomIntensity;
     }
 
     /** Crée le mesh et l'ajoute à la scène : à appeler après le constructeur (les sous-classes ont alors leurs champs initialisés). */
@@ -188,6 +193,10 @@ export default class Sprite {
 
         const material = new THREE.MeshBasicNodeMaterial();
         material.transparent = true;
+        // alpha = celui du pixel : les zones transparentes du sprite ne touchent pas au masque de bloom
+        material.mrtNode = mrt({
+            bloomIntensity: vec4(this.bloomIntensity, 0, 0, diffuseColor.a),
+        });
 
         if (!this.transitionTexture) {
             material.colorNode = color;

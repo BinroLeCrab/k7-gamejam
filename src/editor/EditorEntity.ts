@@ -4,6 +4,9 @@ import Set from '../game/objects/Set';
 import { webgl } from '../../main';
 import type { K7Color } from '../constant/K7';
 import {
+    BLOOM_INTENSITY_MAX,
+    DEFAULT_BLOOM_INTENSITY,
+    DEFAULT_SET_BLOOM_INTENSITY,
     DEFAULT_MOVEMENT,
     DEFAULT_SCALE,
     DEFAULT_SET_Z,
@@ -50,7 +53,13 @@ export interface EntityData {
     movement?: PlatformMovement;
     /** Décors uniquement : profondeur (coordonnée z). */
     zIndex?: number;
+    /** Part envoyée au bloom ; absent = valeur par défaut du type (voir defaultBloomIntensity). */
+    bloomIntensity?: number;
 }
+
+/** Bloom par défaut : aucun pour un décor, plein pour les autres objets (comme dans le jeu). */
+export const defaultBloomIntensity = (kind: EntityKind) =>
+    kind === 'set' ? DEFAULT_SET_BLOOM_INTENSITY : DEFAULT_BLOOM_INTENSITY;
 
 const OUTLINE_COLORS: Record<string, number> = {
     purple: 0xff4d4d,
@@ -184,6 +193,17 @@ export default class EditorEntity {
 
     setVariants(variants: SetVariants | undefined, layer: K7Color) {
         if (this.sprite instanceof Set) this.sprite.setVariants(variants, layer);
+    }
+
+    get bloomIntensity() {
+        return this.data.bloomIntensity ?? defaultBloomIntensity(this.kind);
+    }
+
+    /** Bloom de l'objet, visible tout de suite dans l'éditeur. La valeur par défaut du type n'est pas enregistrée. */
+    setBloomIntensity(value: number) {
+        const v = THREE.MathUtils.clamp(value, 0, BLOOM_INTENSITY_MAX);
+        this.data.bloomIntensity = v === defaultBloomIntensity(this.kind) ? undefined : v;
+        this.sprite.bloomIntensity.value = v;
     }
 
     setZIndex(zIndex: number) {
@@ -337,7 +357,15 @@ export default class EditorEntity {
 
     toDesc(): PlatformDesc | OrbeDesc | DoorDesc | SpriteDesc {
         const { id, spriteName, atlasName, position, scale, color } = this.data;
-        const base = { id, spriteName, atlasName, position: { ...position }, scale: scale ?? DEFAULT_SCALE };
+        const { bloomIntensity } = this.data;
+        const base = {
+            id,
+            spriteName,
+            atlasName,
+            position: { ...position },
+            scale: scale ?? DEFAULT_SCALE,
+            ...(bloomIntensity !== undefined && { bloomIntensity }),
+        };
         if (this.kind === 'set') return { ...base, zIndex: this.data.zIndex ?? DEFAULT_SET_Z };
         if (isColorless(this.kind)) return base;
         if (this.kind === 'orbe') return { ...base, color };

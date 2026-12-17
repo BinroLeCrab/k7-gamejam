@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { mix, positionWorld, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl';
+import { diffuseColor, mix, mrt, positionWorld, smoothstep, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
 import Sprite, { SpriteOptions } from './Sprite';
 import Game from '../Game';
 import { K7, type K7Color } from '../../constant/K7';
-import type { SetVariants } from '../levels/types';
+import { DEFAULT_SET_BLOOM_INTENSITY, type SetVariants } from '../levels/types';
 import { webgl } from '../../../main';
 import { createTileableNoiseTexture } from '../../utils/noiseTexture';
 
@@ -67,7 +67,7 @@ export default class Set extends Sprite {
     private transitionMaterial: THREE.MeshBasicNodeMaterial | null = null;
 
     constructor(o: SpriteOptions, variants?: SetVariants) {
-        super(o);
+        super({ ...o, bloomIntensity: o.bloomIntensity ?? DEFAULT_SET_BLOOM_INTENSITY });
         this.variants = variants;
     }
 
@@ -153,6 +153,10 @@ export default class Set extends Sprite {
         this.transitionMaterial.colorNode = mix(fromTex, toTex, mask);
         this.staticMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true });
         this.staticMaterial.colorNode = staticTex;
+        // bloom du décor, comme les autres sprites (voir Sprite.createMaterial)
+        [this.staticMaterial, this.transitionMaterial].forEach((m) => {
+            m.mrtNode = mrt({ bloomIntensity: vec4(this.bloomIntensity, 0, 0, diffuseColor.a) });
+        });
 
         return this.isTransitioning ? this.transitionMaterial : this.staticMaterial;
     }

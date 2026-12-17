@@ -25,6 +25,7 @@ export interface SpriteDesc {
      */
     zIndex?: number;
     color?: K7Color
+    /** Part du sprite envoyée au bloom : 0 = aucun bloom. Si absent : DEFAULT_BLOOM_INTENSITY (DEFAULT_SET_BLOOM_INTENSITY pour un décor). */
     bloomIntensity?: number
 }
 
@@ -106,6 +107,12 @@ export const SET_Z_MIN = -50;
 export const SET_Z_MAX = 4;
 
 export const DEFAULT_SCALE = 1;
+
+/** Bloom d'un sprite quand sa description n'en précise pas. */
+export const DEFAULT_BLOOM_INTENSITY = 1;
+/** Bloom d'un décor quand sa description n'en précise pas : aucun (un fond qui brille noierait la scène). */
+export const DEFAULT_SET_BLOOM_INTENSITY = 0;
+export const BLOOM_INTENSITY_MAX = 5;
 
 export interface AABB {
     x: number;

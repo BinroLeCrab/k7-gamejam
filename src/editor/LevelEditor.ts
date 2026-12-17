@@ -370,6 +370,7 @@ export default class LevelEditor implements EditorActions {
         }
         if (change.scale !== undefined) entity.setScale(change.scale);
         if (change.zIndex !== undefined) entity.setZIndex(change.zIndex);
+        if (change.bloomIntensity !== undefined) entity.setBloomIntensity(change.bloomIntensity);
         if (change.color !== undefined) {
             entity.setColor(change.color);
             this.applyLayerPreview();

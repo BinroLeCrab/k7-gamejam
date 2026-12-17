@@ -24,6 +24,7 @@ export interface EntityChange {
     type?: PlatformType;
     movement?: Partial<PlatformMovement>;
     zIndex?: number;
+    bloomIntensity?: number;
 }
 
 /** Actions que l'interface déclenche sur l'éditeur. */
@@ -332,6 +333,13 @@ export default class EditorUI {
                 number('Y', data.position.y, GRID_STEP, (y) => this.actions.updateEntity(entity, { y })),
             ),
             number('Échelle', data.scale, 0.05, (scale) => this.actions.updateEntity(entity, { scale }), 0.01),
+            number(
+                'Bloom (0 = aucun)',
+                entity.bloomIntensity,
+                0.1,
+                (bloomIntensity) => this.actions.updateEntity(entity, { bloomIntensity }),
+                0,
+            ),
             !isColorless(kind) &&
             (() => {
                 const select = el(

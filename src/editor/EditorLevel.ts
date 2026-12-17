@@ -22,6 +22,7 @@ export default class EditorLevel {
             type: s.type,
             movement: s.movement,
             zIndex: s.zIndex,
+            bloomIntensity: s.bloomIntensity,
         });
         (desc.sets ?? []).forEach((s) => this.add('set', toData(s)));
         this.add('entry', toData(desc.entry));
