@@ -1,35 +1,27 @@
 {"frames": [
 
 {
-	"filename": "orbe_nobloom_bleu.png",
-	"frame": {"x":1,"y":1,"w":100,"h":124},
+	"filename": "orbe_bleu.png",
+	"frame": {"x":9,"y":9,"w":101,"h":125},
 	"rotated": false,
 	"trimmed": true,
-	"spriteSourceSize": {"x":0,"y":5,"w":100,"h":124},
+	"spriteSourceSize": {"x":0,"y":4,"w":101,"h":125},
 	"sourceSize": {"w":102,"h":130}
 },
 {
-	"filename": "orbe_nobloom_gris.png",
-	"frame": {"x":111,"y":1,"w":100,"h":124},
+	"filename": "orbe_jaune.png",
+	"frame": {"x":9,"y":144,"w":101,"h":125},
 	"rotated": false,
 	"trimmed": true,
-	"spriteSourceSize": {"x":0,"y":5,"w":100,"h":124},
+	"spriteSourceSize": {"x":0,"y":4,"w":101,"h":125},
 	"sourceSize": {"w":102,"h":130}
 },
 {
-	"filename": "orbe_nobloom_rouge.png",
-	"frame": {"x":221,"y":1,"w":100,"h":124},
+	"filename": "orbe_violet.png",
+	"frame": {"x":9,"y":279,"w":101,"h":125},
 	"rotated": false,
 	"trimmed": true,
-	"spriteSourceSize": {"x":0,"y":5,"w":100,"h":124},
-	"sourceSize": {"w":102,"h":130}
-},
-{
-	"filename": "orbe_nobloom_vert.png",
-	"frame": {"x":331,"y":1,"w":100,"h":124},
-	"rotated": false,
-	"trimmed": true,
-	"spriteSourceSize": {"x":0,"y":5,"w":100,"h":124},
+	"spriteSourceSize": {"x":0,"y":4,"w":101,"h":125},
 	"sourceSize": {"w":102,"h":130}
 }],
 "meta": {
@@ -37,8 +29,8 @@
 	"version": "1.0",
 	"image": "orbes.png",
 	"format": "RGBA8888",
-	"size": {"w":432,"h":126},
+	"size": {"w":119,"h":413},
 	"scale": "1",
-	"smartupdate": "$TexturePacker:SmartUpdate:6ec2bc3e2e5d7c0803a185e534a77cd6:f0ae33cea3336fa7dfdb84e223590df7:4de517f949fc2ee86b278feeb301a14a$"
+	"smartupdate": "$TexturePacker:SmartUpdate:888ee60c2736566596b468caa4768dc0:996fb4691c252d684f3f15c315e6fc75:4de517f949fc2ee86b278feeb301a14a$"
 }
 }
