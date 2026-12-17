@@ -1,7 +1,7 @@
 import { testAtlas } from './imports/atlasDatas';
 import { baluchonAtlas } from './imports/baluchonAtlas';
 import { bgAtlas } from './imports/bgAtlas';
-import { doorAtlas } from './imports/doorAtlas';
+import { doorsAtlas } from './imports/doorsAtlas';
 import { orbesAtlas } from './imports/orbesAtlas';
 import { platformAtlas } from './imports/platformsAtlas';
 import { yellowBgs } from './imports/yellow-bgs';
@@ -14,6 +14,7 @@ import { grayCrystals } from './imports/gray-crystals';
 import { blueCrystals } from './imports/blue-crystals';
 import { AtlasResource } from './types';
 import { newPlatformsAtlas } from './imports/newPlatformsAtlas';
+import { groundAtlas } from './imports/groundAtlas';
 
 const textures = (file: string) => `${import.meta.env.BASE_URL}textures/atlases/${file}`;
 
@@ -49,9 +50,9 @@ export const atlases: AtlasResource[] = [
         atlasData: baluchonAtlas,
     },
     {
-        name: 'door',
-        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/door.png`,
-        atlasData: doorAtlas,
+        name: 'doors',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/doors.png`,
+        atlasData: doorsAtlas,
     },
     {
         name: 'bgs',
@@ -74,5 +75,10 @@ export const atlases: AtlasResource[] = [
             gray: { resourcePath: textures('gray-crystals.png'), atlasData: grayCrystals },
             blue: { resourcePath: textures('blue-crystals.png'), atlasData: blueCrystals },
         },
+    },
+    {
+        name: 'ground',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/ground.png`,
+        atlasData: groundAtlas,
     },
 ];

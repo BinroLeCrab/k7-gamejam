@@ -28,7 +28,7 @@ export default class CameraManager {
     cameraZoomIn = 1;
     /** false dans l'éditeur : la caméra ne suit pas le personnage et ignore le bouton caméra. */
     gameplayEnabled = true;
-    marginLimits = { x: 1, y: 1.5 };
+    marginLimits = { x: 1, y: 2 };
 
     constructor(options: CameraManagerOptions) {
         this.renderer = options.renderer;
