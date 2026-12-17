@@ -11,7 +11,7 @@ interface metaData {
     smartupdate: string;
 }
 
-interface Frame {
+export interface Frame {
     filename: string;
     frame: { x: number; y: number; w: number; h: number };
     rotated: boolean;
@@ -30,8 +30,14 @@ export interface AtlasResource {
     resourcePath: string;
     atlasData: AtlasData;
     /**
-     * Variantes de couleur de l'atlas : nom → image. Toutes les images ont exactement la même disposition
-     * (même export, seule l'image change) : les frames de atlasData valent pour chacune.
+     * Variantes de couleur de l'atlas : nom → image et son découpage.
+     * Chaque variante a son propre export : les frames sont retrouvées par nom (filename),
+     * leur position et leur rognage peuvent différer de l'atlas de base.
      */
-    variants?: Record<string, string>;
+    variants?: Record<string, AtlasVariant>;
+}
+
+export interface AtlasVariant {
+    resourcePath: string;
+    atlasData: AtlasData;
 }

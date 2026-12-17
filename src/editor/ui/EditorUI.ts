@@ -4,6 +4,7 @@ import type { LevelListItem } from '../EditorApi';
 import AtlasPicker from './AtlasPicker';
 import { button, el } from './dom';
 import { GRID_STEP } from '../EditorViewport';
+import { boundsCenter, selectionBounds } from '../SelectionBox';
 import { atlases } from '../../game/atlas/atlases';
 import {
     SET_VARIANT_SLOTS,
@@ -27,6 +28,14 @@ export interface EntityChange {
     bloomIntensity?: number;
 }
 
+/** Modification de plusieurs objets à la fois : centre de la sélection, facteur d'échelle, bloom. */
+export interface SelectionChange {
+    x?: number;
+    y?: number;
+    scaleFactor?: number;
+    bloomIntensity?: number;
+}
+
 /** Actions que l'interface déclenche sur l'éditeur. */
 export interface EditorActions {
     openLevel(name: string): void;
@@ -46,6 +55,9 @@ export interface EditorActions {
     /** variant vide : retire la variante du calque (pour 'neutral' : retire toute la table). */
     setSetVariant(slot: SetVariantSlot, variant: string): void;
     updateEntity(entity: EditorEntity, change: EntityChange): void;
+    updateSelection(change: SelectionChange): void;
+    group(): void;
+    ungroup(): void;
     togglePreview(): void;
     setFrame(atlasName: string, spriteName: string): void;
     duplicate(): void;
@@ -56,6 +68,18 @@ export interface EditorActions {
 export const LAYER_COLORS: K7Color[] = ['all', ...K7];
 const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', purple: 'Violet', yellow: 'Jaune', blue: 'Bleu' };
 const VARIANT_LABELS: Record<SetVariantSlot, string> = { neutral: 'Neutre', purple: 'Violet', yellow: 'Jaune', blue: 'Bleu' };
+
+/** Champ numérique : la valeur n'est appliquée que si elle est valide (sinon l'ancienne revient). */
+function numberField(label: string, value: number, step: number, apply: (v: number) => void, min?: number) {
+    const input = el('input', { type: 'number', step: String(step), value: String(value) });
+    if (min !== undefined) input.min = String(min);
+    input.addEventListener('change', () => {
+        const v = parseFloat(input.value);
+        if (Number.isFinite(v) && (min === undefined || v >= min)) apply(v);
+        else input.value = String(value);
+    });
+    return el('label', { className: 'field' }, el('span', {}, label), input);
+}
 
 export default class EditorUI {
     root: HTMLElement;
@@ -173,6 +197,11 @@ export default class EditorUI {
                     'ul',
                     {},
                     el('li', {}, 'Glisser un objet : déplacer (magnétisme ' + GRID_STEP + ', Maj = libre)'),
+                    el('li', {}, 'Cmd/Ctrl+clic : ajouter / retirer de la sélection · Ctrl+A : tout'),
+                    el('li', {}, 'Maj+glisser le vide : sélection rectangle'),
+                    el('li', {}, 'Ctrl+G : grouper · Ctrl+Maj+G : dégrouper'),
+                    el('li', {}, 'Alt+clic : un seul objet d’un groupe'),
+                    el('li', {}, 'Carré jaune : redimensionner la sélection (pas 5 %, Maj = libre)'),
                     el('li', {}, 'Glisser le vide / clic droit : déplacer la vue'),
                     el('li', {}, 'Molette : zoom'),
                     el('li', {}, 'Flèches : décaler (Maj = 1 unité)'),
@@ -193,7 +222,7 @@ export default class EditorUI {
 
         this.root = el('div', { id: 'editor' }, topbar, left, right);
         document.body.append(this.root);
-        this.renderInspector(null);
+        this.renderInspector([]);
     }
 
     setTitle(name: string, dirty: boolean) {
@@ -228,14 +257,14 @@ export default class EditorUI {
     }
 
     /** Liste des décors, du plus en avant au plus en arrière. */
-    renderSets(sets: EditorEntity[], selected: EditorEntity | null) {
+    renderSets(sets: EditorEntity[], selection: EditorEntity[]) {
         const sorted = [...sets].sort((a, b) => b.z - a.z);
         this.setList.replaceChildren(
             ...sorted.map((set) => {
                 const label = `${set.data.spriteName.replace(/\.png$/i, '')} · z ${set.z}`;
                 return el(
                     'li',
-                    { className: set === selected ? 'active' : '' },
+                    { className: selection.includes(set) ? 'active' : '' },
                     button(label, () => this.actions.selectSet(set.id), { title: `${set.id} (${set.data.atlasName})` }),
                 );
             }),
@@ -300,40 +329,41 @@ export default class EditorUI {
         );
     }
 
-    /** Affiche les propriétés de l'objet sélectionné. Appelé aussi pendant un déplacement. */
-    renderInspector(entity: EditorEntity | null) {
+    /** Affiche les propriétés de la sélection. Appelé aussi pendant un déplacement. */
+    renderInspector(selection: EditorEntity[]) {
+        const entity = selection.length === 1 ? selection[0] : null;
         this.atlasPicker.setCurrent(entity ? { atlasName: entity.data.atlasName, spriteName: entity.data.spriteName } : null);
 
-        if (!entity) {
+        if (!selection.length) {
             this.inspector.replaceChildren(
                 el('p', { className: 'hint' }, 'Clique sur un objet, ou ajoute-en un depuis le panneau de gauche.'),
             );
             return;
         }
-
-        const number = (label: string, value: number, step: number, apply: (v: number) => void, min?: number) => {
-            const input = el('input', { type: 'number', step: String(step), value: String(value) });
-            if (min !== undefined) input.min = String(min);
-            input.addEventListener('change', () => {
-                const v = parseFloat(input.value);
-                if (Number.isFinite(v) && (min === undefined || v >= min)) apply(v);
-                else input.value = String(value);
-            });
-            return el('label', { className: 'field' }, el('span', {}, label), input);
-        };
+        if (!entity) {
+            this.renderSelection(selection);
+            return;
+        }
 
         const { data, kind } = entity;
         const fields: (HTMLElement | false)[] = [
             el('p', { className: `kind kind-${kind}` }, KIND_LABELS[kind as EntityKind]),
             el('p', { className: 'id' }, data.id),
+            !!data.group &&
+            el(
+                'div',
+                { className: 'group-info' },
+                el('span', { className: 'hint' }, `Dans le groupe ${data.group}`),
+                button('Retirer du groupe', this.actions.ungroup, { title: 'Ctrl/Cmd + Maj + G' }),
+            ),
             el(
                 'div',
                 { className: 'field-row' },
-                number('X', data.position.x, GRID_STEP, (x) => this.actions.updateEntity(entity, { x })),
-                number('Y', data.position.y, GRID_STEP, (y) => this.actions.updateEntity(entity, { y })),
+                numberField('X', data.position.x, GRID_STEP, (x) => this.actions.updateEntity(entity, { x })),
+                numberField('Y', data.position.y, GRID_STEP, (y) => this.actions.updateEntity(entity, { y })),
             ),
-            number('Échelle', data.scale, 0.05, (scale) => this.actions.updateEntity(entity, { scale }), 0.01),
-            number(
+            numberField('Échelle', data.scale, 0.05, (scale) => this.actions.updateEntity(entity, { scale }), 0.01),
+            numberField(
                 'Bloom (0 = aucun)',
                 entity.bloomIntensity,
                 0.1,
@@ -360,7 +390,7 @@ export default class EditorUI {
                 return el('p', { className: 'hint' }, text);
             })(),
             kind === 'set' &&
-            number(
+            numberField(
                 'Profondeur (z-index)',
                 entity.z,
                 0.1,
@@ -369,7 +399,7 @@ export default class EditorUI {
             ),
             kind === 'set' &&
             el('p', { className: 'hint' }, `Négatif : derrière les plateformes. Positif : devant (max ${SET_Z_MAX}).`),
-            kind === 'platform' && this.renderPlatformFields(entity, number),
+            kind === 'platform' && this.renderPlatformFields(entity, numberField),
             (kind === 'platform' || kind === 'orbe' || kind === 'set') &&
             el(
                 'div',
@@ -379,6 +409,57 @@ export default class EditorUI {
             ),
         ];
         this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));
+    }
+
+    /** Plusieurs objets : centre, facteur d'échelle et bloom communs, groupement. */
+    private renderSelection(selection: EditorEntity[]) {
+        const groups = [...new Set(selection.map((e) => e.group))];
+        const group = groups.length === 1 ? groups[0] : undefined;
+        const center = boundsCenter(selectionBounds(selection)!);
+        const r = (v: number) => Math.round(v * 1000) / 1000;
+        const counts = Object.entries(
+            selection.reduce<Record<string, number>>((acc, e) => {
+                const label = KIND_LABELS[e.kind];
+                acc[label] = (acc[label] ?? 0) + 1;
+                return acc;
+            }, {}),
+        ).map(([label, n]) => `${n} × ${label}`);
+        const blooms = [...new Set(selection.map((e) => e.bloomIntensity))];
+        const update = (change: SelectionChange) => this.actions.updateSelection(change);
+
+        this.inspector.replaceChildren(
+            el('p', { className: 'kind kind-group' }, group ? `Groupe · ${selection.length} objets` : `${selection.length} objets`),
+            el('p', { className: 'id' }, group ?? counts.join(', ')),
+            group ? el('p', { className: 'hint' }, counts.join(', ')) : '',
+            el(
+                'div',
+                { className: 'field-row' },
+                numberField('X centre', r(center.x), GRID_STEP, (x) => update({ x })),
+                numberField('Y centre', r(center.y), GRID_STEP, (y) => update({ y })),
+            ),
+            numberField('Échelle × (1 = inchangée)', 1, 0.05, (scaleFactor) => update({ scaleFactor }), 0.01),
+            numberField(
+                blooms.length === 1 ? 'Bloom (0 = aucun)' : 'Bloom (valeurs différentes)',
+                blooms[0],
+                0.1,
+                (bloomIntensity) => update({ bloomIntensity }),
+                0,
+            ),
+            el(
+                'div',
+                { className: 'button-row' },
+                group
+                    ? button('Dégrouper', this.actions.ungroup, { title: 'Ctrl/Cmd + Maj + G' })
+                    : button('Grouper', this.actions.group, { title: 'Ctrl/Cmd + G', className: 'primary' }),
+                button('Dupliquer', this.actions.duplicate),
+                button('Supprimer', this.actions.remove, { className: 'danger' }),
+            ),
+            el(
+                'p',
+                { className: 'hint' },
+                'Glisse un objet pour tout déplacer, ou le carré jaune pour redimensionner autour du centre. Alt+clic : un seul objet du groupe.',
+            ),
+        );
     }
 
     /** Type de plateforme et, pour une plateforme mobile, réglages du trajet. */

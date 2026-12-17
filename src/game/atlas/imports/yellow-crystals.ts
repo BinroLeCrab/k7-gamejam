@@ -1,6 +1,6 @@
 import { AtlasData } from '../types';
 
-export const crystals: AtlasData = {
+export const yellowCrystals: AtlasData = {
   frames: [
     {
       filename: "Violet_1.PNG",

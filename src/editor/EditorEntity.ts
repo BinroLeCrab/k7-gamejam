@@ -55,7 +55,18 @@ export interface EntityData {
     zIndex?: number;
     /** Part envoyée au bloom ; absent = valeur par défaut du type (voir defaultBloomIntensity). */
     bloomIntensity?: number;
+    /** Groupe de l'objet : les objets d'un même groupe se sélectionnent, se déplacent et se redimensionnent ensemble. */
+    group?: string;
 }
+
+/** État d'un objet au début d'une transformation de groupe (redimensionnement). */
+export interface EntitySnapshot {
+    position: Vec2;
+    scale: number;
+    path?: Vec2[];
+}
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Bloom par défaut : aucun pour un décor, plein pour les autres objets (comme dans le jeu). */
 export const defaultBloomIntensity = (kind: EntityKind) =>
@@ -93,7 +104,7 @@ export const cloneMovement = (m: PlatformMovement): PlatformMovement => ({
 });
 
 /** Les 4 côtés d'un rectangle centré, en paires de points pour LineSegments. */
-function rectSegments(cx: number, cy: number, w: number, h: number, z: number) {
+export function rectSegments(cx: number, cy: number, w: number, h: number, z: number) {
     const c = [
         [cx - w / 2, cy - h / 2],
         [cx + w / 2, cy - h / 2],
@@ -154,6 +165,46 @@ export default class EditorEntity {
     /** Profondeur de rendu : le zIndex pour un décor, une valeur fixe par type sinon. */
     get z() {
         return this.kind === 'set' ? (this.data.zIndex ?? DEFAULT_SET_Z) : KIND_Z[this.kind];
+    }
+
+    get group() {
+        return this.data.group;
+    }
+
+    setGroup(group: string | undefined) {
+        this.data.group = group;
+    }
+
+    /** Rectangle occupé par le sprite, en unités monde. */
+    bounds() {
+        const t = this.sprite.getTransform();
+        return { minX: t.x - t.w / 2, minY: t.y - t.h / 2, maxX: t.x + t.w / 2, maxY: t.y + t.h / 2 };
+    }
+
+    snapshot(): EntitySnapshot {
+        return {
+            position: { ...this.data.position },
+            scale: this.data.scale,
+            path: this.data.movement?.path.map((p) => ({ ...p })),
+        };
+    }
+
+    /**
+     * Redimensionne depuis l'état `from` autour de `center` (facteur `factor`) :
+     * la position s'éloigne ou se rapproche du centre, l'échelle et le trajet suivent.
+     */
+    scaleFrom(from: EntitySnapshot, center: Vec2, factor: number) {
+        this.data.position = {
+            x: round3(center.x + (from.position.x - center.x) * factor),
+            y: round3(center.y + (from.position.y - center.y) * factor),
+        };
+        this.data.scale = Math.max(0.01, round3(from.scale * factor));
+        if (from.path && this.data.movement) {
+            this.data.movement.path = from.path.map((p) => ({ x: round3(p.x * factor), y: round3(p.y * factor) }));
+        }
+        this.sprite.setScale(this.data.scale);
+        this.sprite.setPosition(this.data.position.x, this.data.position.y);
+        this.refresh();
     }
 
     get isMoving() {
@@ -357,7 +408,7 @@ export default class EditorEntity {
 
     toDesc(): PlatformDesc | OrbeDesc | DoorDesc | SpriteDesc {
         const { id, spriteName, atlasName, position, scale, color } = this.data;
-        const { bloomIntensity } = this.data;
+        const { bloomIntensity, group } = this.data;
         const base = {
             id,
             spriteName,
@@ -365,6 +416,7 @@ export default class EditorEntity {
             position: { ...position },
             scale: scale ?? DEFAULT_SCALE,
             ...(bloomIntensity !== undefined && { bloomIntensity }),
+            ...(group && { group }),
         };
         if (this.kind === 'set') return { ...base, zIndex: this.data.zIndex ?? DEFAULT_SET_Z };
         if (isColorless(this.kind)) return base;

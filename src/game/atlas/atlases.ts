@@ -2,13 +2,20 @@ import { testAtlas } from './imports/atlasDatas';
 import { baluchonAtlas } from './imports/baluchonAtlas';
 import { bgAtlas } from './imports/bgAtlas';
 import { doorAtlas } from './imports/doorAtlas';
-import { crystals } from './imports/crystals';
 import { orbesAtlas } from './imports/orbesAtlas';
 import { platformAtlas } from './imports/platformsAtlas';
 import { yellowBgs } from './imports/yellow-bgs';
+import { purpleBgs } from './imports/purple-bgs';
+import { grayBgs } from './imports/gray-bgs';
+import { blueBgs } from './imports/blue-bgs';
+import { yellowCrystals } from './imports/yellow-crystals';
+import { purpleCrystals } from './imports/purple-crystals';
+import { grayCrystals } from './imports/gray-crystals';
+import { blueCrystals } from './imports/blue-crystals';
 import { AtlasResource } from './types';
 
-//resourcePath,
+const textures = (file: string) => `${import.meta.env.BASE_URL}textures/atlases/${file}`;
+
 export const atlases: AtlasResource[] = [
     {
         name: 'testAtlas',
@@ -42,23 +49,24 @@ export const atlases: AtlasResource[] = [
     },
     {
         name: 'bgs',
-        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/yellow.png`,
+        resourcePath: textures('yellow.png'),
         atlasData: yellowBgs,
         variants: {
-            yellow: `${import.meta.env.BASE_URL}textures/atlases/yellow.png`,
-            purple: `${import.meta.env.BASE_URL}textures/atlases/purple.png`,
-            gray: `${import.meta.env.BASE_URL}textures/atlases/gray.png`,
-            blue: `${import.meta.env.BASE_URL}textures/atlases/blue.png`,
+            yellow: { resourcePath: textures('yellow.png'), atlasData: yellowBgs },
+            purple: { resourcePath: textures('purple.png'), atlasData: purpleBgs },
+            gray: { resourcePath: textures('gray.png'), atlasData: grayBgs },
+            blue: { resourcePath: textures('blue.png'), atlasData: blueBgs },
         },
-    }, {
+    },
+    {
         name: 'crystals',
-        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/purple-crystals.png`,
-        atlasData: crystals,
+        resourcePath: textures('purple-crystals.png'),
+        atlasData: purpleCrystals,
         variants: {
-            yellow: `${import.meta.env.BASE_URL}textures/atlases/yellow-crystals.png`,
-            purple: `${import.meta.env.BASE_URL}textures/atlases/purple-crystals.png`,
-            gray: `${import.meta.env.BASE_URL}textures/atlases/gray-crystals.png`,
-            blue: `${import.meta.env.BASE_URL}textures/atlases/blue-crystals.png`,
+            yellow: { resourcePath: textures('yellow-crystals.png'), atlasData: yellowCrystals },
+            purple: { resourcePath: textures('purple-crystals.png'), atlasData: purpleCrystals },
+            gray: { resourcePath: textures('gray-crystals.png'), atlasData: grayCrystals },
+            blue: { resourcePath: textures('blue-crystals.png'), atlasData: blueCrystals },
         },
     },
 ];

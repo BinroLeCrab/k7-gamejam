@@ -23,6 +23,7 @@ export default class EditorLevel {
             movement: s.movement,
             zIndex: s.zIndex,
             bloomIntensity: s.bloomIntensity,
+            group: s.group,
         });
         (desc.sets ?? []).forEach((s) => this.add('set', toData(s)));
         this.add('entry', toData(desc.entry));
@@ -61,12 +62,12 @@ export default class EditorLevel {
     /**
      * Objet le plus en avant sous le point, dans l'ordre d'affichage :
      * décors de premier plan, orbes, portes, plateformes, puis décors d'arrière-plan (z le plus haut d'abord).
-     * Avec `setsLocked`, les décors ne s'attrapent pas (sauf celui déjà sélectionné) :
+     * Avec `setsLocked`, les décors ne s'attrapent pas (sauf ceux déjà sélectionnés) :
      * un clic dans le vide déplace alors la vue même au-dessus d'un grand décor de fond.
      */
-    pick(p: { x: number; y: number }, selected?: EditorEntity | null, setsLocked = false) {
+    pick(p: { x: number; y: number }, selected: EditorEntity[] = [], setsLocked = false) {
         const sets = this.ofKind('set')
-            .filter((e) => !setsLocked || e === selected)
+            .filter((e) => !setsLocked || selected.includes(e))
             .filter((e) => e.contains(p))
             .sort((a, b) => b.z - a.z);
         const front = sets.find((e) => e.z > 0.02);
@@ -77,6 +78,25 @@ export default class EditorLevel {
             if (hits.length) return hits[hits.length - 1];
         }
         return sets[0];
+    }
+
+    /** Objets du groupe `group`. */
+    groupMembers(group: string) {
+        return this.entities.filter((e) => e.group === group);
+    }
+
+    /** Défait les groupes réduits à un seul objet (après suppression, dégroupage partiel...). */
+    cleanGroups() {
+        const counts = new Map<string, number>();
+        this.entities.forEach((e) => e.group && counts.set(e.group, (counts.get(e.group) ?? 0) + 1));
+        this.entities.forEach((e) => e.group && counts.get(e.group)! < 2 && e.setGroup(undefined));
+    }
+
+    newGroupId() {
+        let id = '';
+        do id = `group-${Math.random().toString(36).slice(2, 8)}`;
+        while (this.entities.some((e) => e.group === id));
+        return id;
     }
 
     newId(kind: EntityKind) {

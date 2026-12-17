@@ -246,6 +246,16 @@ body.editor-mode {
     .kind-exit {
         color: var(--exit);
     }
+    .kind-group {
+        color: var(--accent);
+    }
+
+    .group-info {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
 }
 
 .field {

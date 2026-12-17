@@ -27,6 +27,8 @@ export interface SpriteDesc {
     color?: K7Color
     /** Part du sprite envoyée au bloom : 0 = aucun bloom. Si absent : DEFAULT_BLOOM_INTENSITY (DEFAULT_SET_BLOOM_INTENSITY pour un décor). */
     bloomIntensity?: number
+    /** Groupe dans l'éditeur (objets sélectionnés, déplacés et redimensionnés ensemble). Ignoré par le jeu. */
+    group?: string
 }
 
 export type PlatformType = 'static' | 'moving';

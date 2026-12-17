@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { diffuseColor, mix, mrt, positionWorld, smoothstep, texture, uniform, uv, vec2, vec4 } from 'three/tsl';
+import { diffuseColor, mix, mrt, positionWorld, smoothstep, step, texture, uniform, uv, vec4 } from 'three/tsl';
 import Sprite, { SpriteOptions } from './Sprite';
 import Game from '../Game';
 import { K7, type K7Color } from '../../constant/K7';
@@ -8,8 +8,25 @@ import { DEFAULT_SET_BLOOM_INTENSITY, type SetVariants } from '../levels/types';
 import { webgl } from '../../../main';
 import { createTileableNoiseTexture } from '../../utils/noiseTexture';
 
-/** Nœud de texture TSL dont on change l'image (.value) sans recompiler le matériau. */
-type TextureSlot = { value: THREE.Texture };
+/**
+ * Image d'une variante et position de la frame du décor dans cette image.
+ * `transform` : UV du quad → UV de l'atlas (xy = échelle, zw = décalage).
+ * `bounds` : région de la frame dans l'atlas (umin, vmin, umax, vmax) ; transparent en dehors.
+ */
+interface VariantSource {
+    texture: THREE.Texture;
+    transform: THREE.Vector4;
+    bounds: THREE.Vector4;
+}
+
+/** Lecture d'une variante dans le shader : image et calage modifiables sans recompiler le matériau. */
+interface TextureSlot {
+    node: { value: THREE.Texture };
+    transform: { value: THREE.Vector4 };
+    bounds: { value: THREE.Vector4 };
+    color: ReturnType<typeof vec4>;
+    source: VariantSource | null;
+}
 
 /**
  * Décor : toujours visible. Selon le calque K7 actif, il affiche une variante de couleur de son atlas
@@ -58,10 +75,12 @@ export default class Set extends Sprite {
     private variants: SetVariants | undefined;
     /** Variante demandée (undefined : texture de base de l'atlas). */
     private variant: string | undefined;
-    private fromNode!: TextureSlot;
-    private toNode!: TextureSlot;
+    private from!: TextureSlot;
+    private to!: TextureSlot;
     /** Hors transition : une seule lecture de texture (la variante affichée), sans bruit. */
-    private staticNode!: TextureSlot;
+    private still!: TextureSlot;
+    /** Sources déjà calculées, par variante (la clé '' : l'image de base). */
+    private sources = new Map<string, VariantSource>();
     private staticMaterial: THREE.MeshBasicNodeMaterial | null = null;
     /** Pendant une transition : deux variantes mélangées selon le front bruité. */
     private transitionMaterial: THREE.MeshBasicNodeMaterial | null = null;
@@ -102,8 +121,65 @@ export default class Set extends Sprite {
         return (color && this.variants[color]) || this.variants.neutral;
     }
 
-    private textureFor(variant: string | undefined) {
-        return Game.instance?.atlasManager.getVariantTexture(this.atlasName, variant) ?? this.texture;
+    /**
+     * Image et calage de la variante. Chaque variante a son propre découpage : la frame est retrouvée par son nom,
+     * et sa région est replacée sur le quad du décor (dimensionné d'après l'atlas de base) grâce aux infos de rognage.
+     * Variante non chargée ou sans frame de ce nom : image de base.
+     */
+    private sourceFor(variant: string | undefined): VariantSource {
+        const manager = Game.instance!.atlasManager;
+        const texture = manager.getVariantTexture(this.atlasName, variant);
+        const found = texture ? manager.getVariantFrame(this.atlasName, variant, this.spriteName) : undefined;
+        const key = found ? variant! : '';
+        let source = this.sources.get(key);
+        if (source) return source;
+
+        const base = manager.getObjectFromAtlas(this.atlasName, this.spriteName)!;
+        const frame = found?.frame ?? base;
+        const { w: aw, h: ah } = found?.atlasSize ?? this.atlasSize;
+        if (frame.rotated) console.warn(`Frame tournée non gérée : « ${this.spriteName} » (${this.atlasName}/${variant}).`);
+        // rectangle du quad dans l'image d'origine (avant rognage), ramené à la taille d'origine de la variante
+        const kx = frame.sourceSize.w / base.sourceSize.w;
+        const ky = frame.sourceSize.h / base.sourceSize.h;
+        const bx = base.spriteSourceSize.x * kx;
+        const by = base.spriteSourceSize.y * ky;
+        const bw = base.spriteSourceSize.w * kx;
+        const bh = base.spriteSourceSize.h * ky;
+        const { x: fx, y: fy, w: fw, h: fh } = frame.frame;
+        const { x: vx, y: vy } = frame.spriteSourceSize;
+        // pixel de l'atlas = position de la frame + (point d'origine - coin rogné) ; v vers le haut
+        source = {
+            texture: texture && found ? texture : this.texture,
+            transform: new THREE.Vector4(bw / aw, bh / ah, (fx - vx + bx) / aw, 1 - (fy - vy + by + bh) / ah),
+            bounds: new THREE.Vector4(fx / aw, 1 - (fy + fh) / ah, (fx + fw) / aw, 1 - fy / ah),
+        };
+        this.sources.set(key, source);
+        return source;
+    }
+
+    /** Lecture de texture calée par uniforms : changer de variante ne recompile rien. */
+    private createSlot(initial: VariantSource): TextureSlot {
+        const transform = uniform(initial.transform.clone());
+        const bounds = uniform(initial.bounds.clone());
+        const atlasUV = uv().mul(transform.xy).add(transform.zw);
+        const node = texture(initial.texture, atlasUV);
+        // three.js fusionne les nœuds de texture qui partent de la même image (clé = uuid de la texture) :
+        // sans clé propre, changer node.value n'aurait aucun effet
+        node.getUniformHash = () => node.uuid;
+        const inside = step(bounds.x, atlasUV.x)
+            .mul(step(atlasUV.x, bounds.z))
+            .mul(step(bounds.y, atlasUV.y))
+            .mul(step(atlasUV.y, bounds.w));
+        const slot: TextureSlot = { node, transform, bounds, color: vec4(node.rgb, node.a.mul(inside)), source: null };
+        this.assign(slot, initial);
+        return slot;
+    }
+
+    private assign(slot: TextureSlot, source: VariantSource) {
+        slot.source = source;
+        slot.node.value = source.texture;
+        slot.transform.value.copy(source.transform);
+        slot.bounds.value.copy(source.bounds);
     }
 
     /**
@@ -112,25 +188,11 @@ export default class Set extends Sprite {
      * le reste du temps, le matériau statique coûte une seule lecture de texture par pixel.
      */
     createMaterial(): THREE.MeshBasicNodeMaterial {
-        const { x, y, w, h } = this.frameSize;
-        const { w: aw, h: ah } = this.atlasSize;
-        const u0 = x / aw;
-        const v0 = 1 - (y + h) / ah; // bord bas de la région (origine en bas à gauche)
-
-        // les variantes ont la même disposition que l'atlas de base : mêmes UV
-        const atlasUV = uv()
-            .mul(vec2(w / aw, h / ah))
-            .add(vec2(u0, v0));
-
-        const current = this.textureFor(this.variant);
-        const fromTex = texture(current, atlasUV);
-        const toTex = texture(current, atlasUV);
-        // three.js fusionne les nœuds de texture qui partent de la même image (clé = uuid de la texture) :
-        // sans clé propre, changer toTex.value n'aurait aucun effet
-        fromTex.getUniformHash = () => fromTex.uuid;
-        toTex.getUniformHash = () => toTex.uuid;
-        this.fromNode = fromTex;
-        this.toNode = toTex;
+        // frame ou atlas changé (setFrame) : calages à recalculer
+        this.sources.clear();
+        const current = this.sourceFor(this.variant);
+        this.from = this.createSlot(current);
+        this.to = this.createSlot(current);
 
         // Bruit en coordonnées monde : les décors superposés partagent le même motif
         const { scale, amount, origin, radius } = Set.noise;
@@ -144,15 +206,14 @@ export default class Set extends Sprite {
         const threshold = this.progress.mul(softness.add(1)).sub(softness);
         const mask = smoothstep(threshold, threshold.add(softness), front).oneMinus();
 
-        const staticTex = texture(current, atlasUV);
-        this.staticNode = staticTex;
+        this.still = this.createSlot(current);
 
         this.staticMaterial?.dispose();
         this.transitionMaterial?.dispose();
         this.transitionMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true });
-        this.transitionMaterial.colorNode = mix(fromTex, toTex, mask);
+        this.transitionMaterial.colorNode = mix(this.from.color, this.to.color, mask);
         this.staticMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true });
-        this.staticMaterial.colorNode = staticTex;
+        this.staticMaterial.colorNode = this.still.color;
         // bloom du décor, comme les autres sprites (voir Sprite.createMaterial)
         [this.staticMaterial, this.transitionMaterial].forEach((m) => {
             m.mrtNode = mrt({ bloomIntensity: vec4(this.bloomIntensity, 0, 0, diffuseColor.a) });
@@ -168,7 +229,7 @@ export default class Set extends Sprite {
     /** Pendant une transition : matériau bruité. Sinon : matériau statique sur la texture affichée. */
     private useTransitionMaterial(on: boolean) {
         if (!this.mesh || !this.staticMaterial || !this.transitionMaterial) return;
-        if (!on) this.staticNode.value = this.progress.value >= 0.5 ? this.toNode.value : this.fromNode.value;
+        if (!on) this.assign(this.still, (this.progress.value >= 0.5 ? this.to : this.from).source!);
         this.mesh.material = on ? this.transitionMaterial : this.staticMaterial;
     }
 
@@ -191,15 +252,15 @@ export default class Set extends Sprite {
     }
 
     private showVariant(variant: string | undefined, animate = true) {
-        if (!this.fromNode) return;
-        const target = this.textureFor(variant);
+        if (!this.from) return;
+        const target = this.sourceFor(variant);
         const changed = variant !== this.variant;
         this.variant = variant;
 
         if (!animate) {
             gsap.killTweensOf(this.progress);
-            this.fromNode.value = target;
-            this.toNode.value = target;
+            this.assign(this.from, target);
+            this.assign(this.to, target);
             this.progress.value = 1;
             this.useTransitionMaterial(false);
             return;
@@ -210,7 +271,7 @@ export default class Set extends Sprite {
 
         // texture qui occupe la majeure partie du décor (une transition peut être en cours)
         const showingTo = this.progress.value >= 0.5;
-        const current = showingTo ? this.toNode.value : this.fromNode.value;
+        const current = (showingTo ? this.to : this.from).source!;
         const tween = {
             duration: Set.noise.duration,
             ease: 'sine.inOut',
@@ -225,17 +286,17 @@ export default class Set extends Sprite {
         }
 
         Set.updateOrigin();
-        const neutral = this.textureFor(this.variants?.neutral);
+        const neutral = this.sourceFor(this.variants?.neutral);
         if (target === neutral) {
             // retour au neutre : la variante colorée se résorbe vers l'origine
-            this.fromNode.value = target;
-            this.toNode.value = current;
+            this.assign(this.from, target);
+            this.assign(this.to, current);
             this.progress.value = 1;
             gsap.to(this.progress, { ...tween, value: 0 });
         } else {
             // la nouvelle variante s'étend depuis l'origine
-            this.fromNode.value = current;
-            this.toNode.value = target;
+            this.assign(this.from, current);
+            this.assign(this.to, target);
             this.progress.value = 0;
             gsap.to(this.progress, { ...tween, value: 1 });
         }

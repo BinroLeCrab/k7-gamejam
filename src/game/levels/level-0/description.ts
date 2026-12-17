@@ -44,7 +44,7 @@ const level: LevelDesc = {
         },
         {
             id: 'set-k00rid',
-            spriteName: 'cascade_sou_plan_2_jaune.PNG',
+            spriteName: 'cascade_sous_plan_2_jaune.PNG',
             atlasName: 'bgs',
             position: { x: 0.75, y: 1.5 },
             scale: 12,

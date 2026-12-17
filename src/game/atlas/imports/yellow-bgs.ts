@@ -3,7 +3,7 @@ import { AtlasData } from '../types';
 export const yellowBgs: AtlasData = {
   frames: [
     {
-      filename: "cascade_sou_plan_2_jaune.PNG",
+      filename: "cascade_sous_plan_2_jaune.PNG",
       frame: {
         x: 2907,
         y: 2346,

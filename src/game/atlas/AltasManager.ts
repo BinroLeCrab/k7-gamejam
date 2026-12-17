@@ -49,8 +49,8 @@ export default class AtlasManager extends EventEmitter {
         const promises = atlases.flatMap((source) =>
             Object.entries(source.variants ?? {})
                 .filter(([name]) => wanted.has(name) && !this.items[source.name]?.variants[name])
-                .map(async ([name, path]) => {
-                    const file = await this.loadAtlasTexture(path);
+                .map(async ([name, { resourcePath }]) => {
+                    const file = await this.loadAtlasTexture(resourcePath);
                     const item = this.items[source.name];
                     if (item) item.variants[name] = file;
                 }),
@@ -76,12 +76,16 @@ export default class AtlasManager extends EventEmitter {
         const kept = new Set(keep);
         const basePaths = new Set(atlases.map((a) => a.resourcePath));
         const keptPaths = new Set(
-            atlases.flatMap((a) => Object.entries(a.variants ?? {}).filter(([n]) => kept.has(n)).map(([, path]) => path)),
+            atlases.flatMap((a) =>
+                Object.entries(a.variants ?? {})
+                    .filter(([n]) => kept.has(n))
+                    .map(([, v]) => v.resourcePath),
+            ),
         );
         for (const source of atlases) {
             const item = this.items[source.name];
             if (!item) continue;
-            for (const [name, path] of Object.entries(source.variants ?? {})) {
+            for (const [name, { resourcePath: path }] of Object.entries(source.variants ?? {})) {
                 const texture = item.variants[name];
                 if (!texture || kept.has(name)) continue;
                 delete item.variants[name];
@@ -123,7 +127,7 @@ export default class AtlasManager extends EventEmitter {
         // la base est aussi une variante quand son image en fait partie (ex. bgs : base = yellow)
         const variants = Object.fromEntries(
             Object.entries(source.variants ?? {})
-                .filter(([, path]) => path === source.resourcePath)
+                .filter(([, v]) => v.resourcePath === source.resourcePath)
                 .map(([name]) => [name, file]),
         );
         this.items[source.name] = { texture: file, atlas: source.atlasData, variants };
@@ -145,6 +149,24 @@ export default class AtlasManager extends EventEmitter {
     getVariantTexture(atlasName: string, variant: string | undefined) {
         return variant ? this.items[atlasName]?.variants[variant] : undefined;
     }
+
+    /**
+     * Frame `spriteName` dans le découpage de la variante, avec la taille de son image.
+     * undefined si l'atlas n'a pas cette variante ou si la variante n'a pas de frame de ce nom.
+     */
+    getVariantFrame(atlasName: string, variant: string | undefined, spriteName: string) {
+        const data = variant ? atlases.find((a) => a.name === atlasName)?.variants?.[variant]?.atlasData : undefined;
+        const frame = data?.frames.find((f) => f.filename === spriteName);
+        if (!data || !frame) {
+            if (data && !this.missingFrames.has(`${variant}/${spriteName}`)) {
+                this.missingFrames.add(`${variant}/${spriteName}`);
+                console.warn(`Variante « ${variant} » de l'atlas « ${atlasName} » : pas de frame « ${spriteName} », image de base affichée.`);
+            }
+            return undefined;
+        }
+        return { frame, atlasSize: data.meta.size };
+    }
+    private missingFrames = new Set<string>();
 
     /** Noms des variantes de couleur déclarées, tous atlas confondus (chargées ou non). */
     get variantNames() {

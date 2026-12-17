@@ -212,6 +212,8 @@ function validateDesc(desc) {
     const all = [desc.entry, desc.exit, ...(desc.platforms ?? []), ...(desc.orbes ?? []), ...(desc.sets ?? [])];
     const badBloom = all.find((s) => s?.bloomIntensity !== undefined && !(typeof s.bloomIntensity === 'number' && s.bloomIntensity >= 0));
     if (badBloom) return `${badBloom.id} : bloomIntensity doit être un nombre positif.`;
+    const badGroup = all.find((s) => s?.group !== undefined && !(typeof s.group === 'string' && s.group));
+    if (badGroup) return `${badGroup.id} : group doit être un texte non vide.`;
     if (!isSprite(desc.exit)) return 'Porte de sortie invalide.';
     if (desc.sets !== undefined) {
         if (!Array.isArray(desc.sets) || !desc.sets.every(isSprite)) return 'Décors invalides.';
@@ -266,6 +268,7 @@ const KEY_ORDER = [
     'zIndex',
     'color',
     'bloomIntensity',
+    'group',
     'movement',
     'path',
     'speed',
@@ -321,6 +324,7 @@ function pickSprite(s, withColor) {
     // absent : valeur par défaut du type (1, ou 0 pour un décor)
     if (typeof s.bloomIntensity === 'number') out.bloomIntensity = round(s.bloomIntensity);
     if (withColor) out.color = s.color ?? 'all';
+    if (typeof s.group === 'string' && s.group) out.group = s.group;
     return out;
 }
 

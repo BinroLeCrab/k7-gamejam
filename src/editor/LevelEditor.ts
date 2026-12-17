@@ -3,13 +3,31 @@ import { atlases } from '../game/atlas/atlases';
 import type { K7Color } from '../constant/K7';
 import { DEFAULT_SET_Z, LevelDesc, SetVariantSlot, Vec2 } from '../game/levels/types';
 import EditorLevel from './EditorLevel';
-import EditorEntity, { isColorless, isDoor } from './EditorEntity';
+import EditorEntity, { EntitySnapshot, isColorless, isDoor } from './EditorEntity';
 import EditorViewport, { GRID_STEP, snap } from './EditorViewport';
-import EditorUI, { EditorActions, EntityChange } from './ui/EditorUI';
+import EditorUI, { EditorActions, EntityChange, SelectionChange } from './ui/EditorUI';
+import SelectionBox, { boundsCenter, boundsFromPoints, boundsIntersect, selectionBounds } from './SelectionBox';
 import { EditorApi, LEVEL_NAME_RE, LevelListItem } from './EditorApi';
 import './editor.scss';
 
 const HISTORY_LIMIT = 100;
+
+const unique = <T>(list: T[]) => list.filter((v, i) => list.indexOf(v) === i);
+
+/** Glisser en cours : un objet (ou la sélection), un point de trajet, la poignée de redimensionnement, un rectangle de sélection. */
+type Drag =
+    | {
+          mode: 'move';
+          anchor: EditorEntity;
+          offset: Vec2;
+          starts: Map<EditorEntity, Vec2>;
+          moved: boolean;
+          /** Sélection à garder si le clic n'a rien déplacé (clic sur un objet d'une sélection plus large). */
+          reduceTo: EditorEntity[] | null;
+      }
+    | { mode: 'path'; entity: EditorEntity; offset: Vec2; handle: number; moved: boolean }
+    | { mode: 'scale'; center: Vec2; startDistance: number; starts: Map<EditorEntity, EntitySnapshot>; moved: boolean }
+    | { mode: 'marquee'; start: Vec2; base: EditorEntity[] };
 
 /**
  * Éditeur de niveaux (accessible sur /editor en dev).
@@ -22,7 +40,8 @@ export default class LevelEditor implements EditorActions {
     ui!: EditorUI;
     level: EditorLevel | null = null;
     levels: LevelListItem[] = [];
-    selected: EditorEntity | null = null;
+    /** Objets sélectionnés (un groupe entier quand on clique sur l'un de ses objets). */
+    selection: EditorEntity[] = [];
     layerPreview: K7Color = 'all';
     /** Décors non attrapables à la souris (sauf le décor sélectionné) : pratique avec un grand fond. */
     setsLocked = localStorage.getItem('k7-editor-sets-locked') === 'true';
@@ -33,8 +52,8 @@ export default class LevelEditor implements EditorActions {
     private historyIndex = -1;
     private savedSnapshot = '';
 
-    /** handle : index du point de trajet déplacé, sinon c'est l'objet entier. */
-    private drag: { entity: EditorEntity; offset: Vec2; moved: boolean; handle: number } | null = null;
+    private drag: Drag | null = null;
+    private selectionBox!: SelectionBox;
 
     /** Aperçu animé des plateformes mobiles : temps écoulé, ou null si arrêté. */
     private previewTime: number | null = null;
@@ -51,6 +70,7 @@ export default class LevelEditor implements EditorActions {
         // l'éditeur peut afficher n'importe quelle variante : toutes chargées
         await this.game.atlasManager.loadVariants(this.game.atlasManager.variantNames);
         this.viewport = new EditorViewport();
+        this.selectionBox = new SelectionBox();
         this.ui = new EditorUI(this);
         this.ui.setLayerPreview(this.layerPreview);
         this.ui.setSetsLocked(this.setsLocked);
@@ -69,6 +89,7 @@ export default class LevelEditor implements EditorActions {
         const now = performance.now();
         const dt = (now - this.lastFrame) / 1000;
         this.lastFrame = now;
+        this.selectionBox?.update(this.selection, this.helpersVisible, this.viewport.unitsPerPixel);
         if (this.previewTime === null || !this.level) return;
         this.previewTime += Math.min(dt, 1 / 15);
         this.level.entities.forEach((e) => e.preview(this.previewTime));
@@ -121,14 +142,15 @@ export default class LevelEditor implements EditorActions {
     };
 
     /** Remplace les objets affichés par ceux de la description. */
-    private setLevel(desc: LevelDesc, selectedId?: string | null) {
+    private setLevel(desc: LevelDesc, selectedIds: string[] = []) {
         this.setPreview(false);
         this.level?.dispose();
-        this.selected = null;
+        this.selection = [];
         this.level = new EditorLevel(desc);
         this.applyLayerPreview();
         this.renderSetVariants();
-        this.select(this.level.find(selectedId) ?? null);
+        const level = this.level;
+        this.setSelection(selectedIds.map((id) => level.find(id)).filter((e): e is EditorEntity => !!e));
         this.updateTitle();
     }
 
@@ -247,7 +269,10 @@ export default class LevelEditor implements EditorActions {
     private restore(index: number) {
         if (!this.level || index < 0 || index >= this.history.length) return;
         this.historyIndex = index;
-        this.setLevel(JSON.parse(this.history[index]), this.selected?.id);
+        this.setLevel(
+            JSON.parse(this.history[index]),
+            this.selection.map((e) => e.id),
+        );
     }
 
     private updateTitle() {
@@ -260,16 +285,89 @@ export default class LevelEditor implements EditorActions {
     /*  Objets                                                                */
     /* ---------------------------------------------------------------------- */
 
+    /** L'objet sélectionné quand il est seul, sinon null. */
+    get selected() {
+        return this.selection.length === 1 ? this.selection[0] : null;
+    }
+
     select(entity: EditorEntity | null) {
-        this.selected?.setSelected(false);
-        this.selected = entity;
-        entity?.setSelected(true);
-        this.ui.renderInspector(entity);
+        this.setSelection(entity ? [entity] : []);
+    }
+
+    setSelection(entities: EditorEntity[]) {
+        const next = unique(entities);
+        this.selection.forEach((e) => !next.includes(e) && e.setSelected(false));
+        next.forEach((e) => !e.selected && e.setSelected(true));
+        this.selection = next;
+        this.renderInspector();
         this.renderSets();
     }
 
+    /** L'objet et les autres objets de son groupe. */
+    private withGroup(entity: EditorEntity) {
+        return entity.group && this.level ? this.level.groupMembers(entity.group) : [entity];
+    }
+
+    private renderInspector() {
+        this.ui.renderInspector(this.selection);
+    }
+
     private renderSets() {
-        this.ui.renderSets(this.level?.ofKind('set') ?? [], this.selected);
+        this.ui.renderSets(this.level?.ofKind('set') ?? [], this.selection);
+    }
+
+    selectAll = () => {
+        if (!this.level) return;
+        this.setSelection(this.level.entities.filter((e) => !this.setsLocked || e.kind !== 'set'));
+    };
+
+    /** Regroupe la sélection (les objets qui étaient dans un autre groupe le quittent). */
+    group = () => {
+        if (!this.level) return;
+        if (this.selection.length < 2) {
+            this.ui.setStatus('Sélectionne au moins 2 objets (Cmd/Ctrl+clic ou Maj+glisser) pour les grouper.', 'error');
+            return;
+        }
+        const id = this.level.newGroupId();
+        this.selection.forEach((e) => e.setGroup(id));
+        this.level.cleanGroups();
+        this.renderInspector();
+        this.commit();
+        this.ui.setStatus(`Groupe de ${this.selection.length} objets créé.`, 'success');
+    };
+
+    /** Sort les objets sélectionnés de leur groupe. */
+    ungroup = () => {
+        if (!this.level || !this.selection.some((e) => e.group)) return;
+        this.selection.forEach((e) => e.setGroup(undefined));
+        this.level.cleanGroups();
+        this.renderInspector();
+        this.commit();
+        this.ui.setStatus('Objets dégroupés.', 'success');
+    };
+
+    /** Déplace / redimensionne toute la sélection depuis l'inspecteur (plusieurs objets). */
+    updateSelection = (change: SelectionChange) => {
+        const bounds = selectionBounds(this.selection);
+        if (!bounds) return;
+        this.setPreview(false);
+        const center = boundsCenter(bounds);
+        if (change.x !== undefined || change.y !== undefined) {
+            this.moveSelectionBy((change.x ?? center.x) - center.x, (change.y ?? center.y) - center.y);
+        }
+        if (change.scaleFactor !== undefined && change.scaleFactor > 0) {
+            this.selection.forEach((e) => e.scaleFrom(e.snapshot(), center, change.scaleFactor!));
+        }
+        if (change.bloomIntensity !== undefined) {
+            this.selection.forEach((e) => e.setBloomIntensity(change.bloomIntensity!));
+        }
+        this.renderInspector();
+        this.commit();
+    };
+
+    private moveSelectionBy(dx: number, dy: number) {
+        const r = (v: number) => Math.round(v * 1000) / 1000;
+        this.selection.forEach((e) => e.setPosition(r(e.data.position.x + dx), r(e.data.position.y + dy)));
     }
 
     add = (kind: 'platform' | 'orbe') => {
@@ -375,7 +473,7 @@ export default class LevelEditor implements EditorActions {
             entity.setColor(change.color);
             this.applyLayerPreview();
         }
-        this.ui.renderInspector(entity);
+        this.renderInspector();
         this.commit();
     };
 
@@ -387,32 +485,43 @@ export default class LevelEditor implements EditorActions {
             this.ui.setStatus((err as Error).message, 'error');
             return;
         }
-        this.ui.renderInspector(this.selected);
+        this.renderInspector();
         this.commit();
     };
 
+    /** Duplique la sélection (sauf les portes) ; un groupe copié devient un nouveau groupe. */
     duplicate = () => {
-        const source = this.selected;
-        if (!this.level || !source || isDoor(source.kind)) return;
-        const entity = this.level.add(source.kind, {
-            ...source.data,
-            id: this.level.newId(source.kind),
-            position: { x: source.data.position.x + GRID_STEP * 2, y: source.data.position.y },
+        const level = this.level;
+        const sources = this.selection.filter((e) => !isDoor(e.kind));
+        if (!level || !sources.length) return;
+        const groups = new Map<string, string>();
+        const copies = sources.map((source) => {
+            const { group } = source;
+            if (group && !groups.has(group)) groups.set(group, level.newGroupId());
+            return level.add(source.kind, {
+                ...source.data,
+                id: level.newId(source.kind),
+                position: { x: source.data.position.x + GRID_STEP * 2, y: source.data.position.y },
+                group: group && groups.get(group),
+            });
         });
+        level.cleanGroups();
         this.applyLayerPreview();
-        this.select(entity);
+        this.setSelection(copies);
         this.commit();
     };
 
     remove = () => {
-        const entity = this.selected;
-        if (!this.level || !entity) return;
-        if (isDoor(entity.kind)) {
+        if (!this.level || !this.selection.length) return;
+        const removable = this.selection.filter((e) => !isDoor(e.kind));
+        if (removable.length < this.selection.length) {
             this.ui.setStatus('Les portes ne peuvent pas être supprimées : déplace-les.', 'error');
-            return;
         }
-        this.select(null);
-        this.level.remove(entity);
+        if (!removable.length) return;
+        this.setSelection(this.selection.filter((e) => !removable.includes(e)));
+        removable.forEach((e) => this.level!.remove(e));
+        this.level.cleanGroups();
+        this.renderInspector();
         this.commit();
     };
 
@@ -459,54 +568,130 @@ export default class LevelEditor implements EditorActions {
         this.setPreview(false);
 
         // Poignée d'un point de trajet de la plateforme mobile sélectionnée
-        const handle = this.selected?.pickHandle(p) ?? -1;
-        if (this.selected && handle !== -1) {
-            const { x, y } = this.selected.data.movement!.path[handle];
-            const origin = this.selected.data.position;
-            this.drag = { entity: this.selected, offset: { x: p.x - (origin.x + x), y: p.y - (origin.y + y) }, moved: false, handle };
+        const single = this.selected;
+        const handle = single?.pickHandle(p) ?? -1;
+        if (single && handle !== -1) {
+            const { x, y } = single.data.movement!.path[handle];
+            const origin = single.data.position;
+            const offset = { x: p.x - (origin.x + x), y: p.y - (origin.y + y) };
+            this.drag = { mode: 'path', entity: single, offset, moved: false, handle };
             return;
         }
 
-        const hit = this.level.pick(p, this.selected, this.setsLocked);
-        this.select(hit ?? null);
-        if (hit) {
-            const { x, y } = hit.data.position;
-            this.drag = { entity: hit, offset: { x: p.x - x, y: p.y - y }, moved: false, handle: -1 };
-        } else {
-            this.viewport.startPan(e);
+        // Poignée de redimensionnement de la sélection
+        const bounds = selectionBounds(this.selection);
+        if (bounds && this.selectionBox.hitHandle(p)) {
+            const center = boundsCenter(bounds);
+            this.drag = {
+                mode: 'scale',
+                center,
+                startDistance: Math.max(Math.hypot(p.x - center.x, p.y - center.y), 1e-3),
+                starts: new Map(this.selection.map((s) => [s, s.snapshot()])),
+                moved: false,
+            };
+            return;
         }
+
+        const toggle = e.metaKey || e.ctrlKey;
+        const hit = this.level.pick(p, this.selection, this.setsLocked);
+        if (!hit) {
+            if (e.shiftKey) {
+                // rectangle de sélection, ajouté à la sélection courante
+                this.drag = { mode: 'marquee', start: p, base: [...this.selection] };
+                return;
+            }
+            if (!toggle) this.select(null);
+            this.viewport.startPan(e);
+            return;
+        }
+
+        // Alt : un seul objet, même s'il fait partie d'un groupe
+        const picked = e.altKey ? [hit] : this.withGroup(hit);
+        const alreadySelected = picked.every((o) => this.selection.includes(o));
+        if (toggle) {
+            this.setSelection(
+                alreadySelected ? this.selection.filter((o) => !picked.includes(o)) : [...this.selection, ...picked],
+            );
+            return;
+        }
+        let reduceTo: EditorEntity[] | null = null;
+        if (!alreadySelected) this.setSelection(picked);
+        else if (this.selection.length > picked.length) reduceTo = picked;
+
+        const { x, y } = hit.data.position;
+        this.drag = {
+            mode: 'move',
+            anchor: hit,
+            offset: { x: p.x - x, y: p.y - y },
+            starts: new Map(this.selection.map((s) => [s, { ...s.data.position }])),
+            moved: false,
+            reduceTo,
+        };
     };
 
     private onPointerMove = (e: PointerEvent) => {
         if (this.viewport.movePan(e)) return;
-        if (!this.drag) return;
+        const drag = this.drag;
+        if (!drag) return;
         const p = this.viewport.screenToWorld(e.clientX, e.clientY);
-        let x = p.x - this.drag.offset.x;
-        let y = p.y - this.drag.offset.y;
-        if (!e.shiftKey) {
-            x = snap(x);
-            y = snap(y);
+
+        if (drag.mode === 'marquee') {
+            const rect = boundsFromPoints(drag.start, p);
+            this.selectionBox.setMarquee(rect);
+            const hits = this.level!.entities.filter(
+                (o) => (!this.setsLocked || o.kind !== 'set') && boundsIntersect(rect, o.bounds()),
+            );
+            this.setSelection([...drag.base, ...hits.flatMap((o) => this.withGroup(o))]);
+            return;
         }
-        const { entity, handle } = this.drag;
-        const { position } = entity.data;
-        if (handle !== -1) {
+
+        if (drag.mode === 'scale') {
+            let factor = Math.hypot(p.x - drag.center.x, p.y - drag.center.y) / drag.startDistance;
+            // magnétisme : pas de 5 %, Maj = libre
+            if (!e.shiftKey) factor = Math.round(factor * 20) / 20;
+            factor = Math.max(factor, 0.05);
+            drag.starts.forEach((from, o) => o.scaleFrom(from, drag.center, factor));
+            drag.moved = true;
+            this.renderInspector();
+            return;
+        }
+
+        const snapped = (v: number) => (e.shiftKey ? v : snap(v));
+        const x = snapped(p.x - drag.offset.x);
+        const y = snapped(p.y - drag.offset.y);
+
+        if (drag.mode === 'path') {
             // le point est stocké relativement au départ de la plateforme
+            const { entity, handle } = drag;
+            const { position } = entity.data;
             const offset = { x: x - position.x, y: y - position.y };
             const current = entity.data.movement!.path[handle];
             if (offset.x === current.x && offset.y === current.y) return;
             entity.setPathPoint(handle, offset);
         } else {
+            // l'objet attrapé suit la grille, les autres gardent leur écart avec lui
+            const start = drag.starts.get(drag.anchor)!;
+            const dx = x - start.x;
+            const dy = y - start.y;
+            const { position } = drag.anchor.data;
             if (x === position.x && y === position.y) return;
-            entity.setPosition(x, y);
+            drag.starts.forEach((from, o) => o.setPosition(from.x + dx, from.y + dy));
         }
-        this.drag.moved = true;
-        this.ui.renderInspector(this.drag.entity);
+        drag.moved = true;
+        this.renderInspector();
     };
 
     private onPointerUp = () => {
         this.viewport.endPan();
-        if (this.drag?.moved) this.commit();
+        const drag = this.drag;
         this.drag = null;
+        if (!drag) return;
+        if (drag.mode === 'marquee') {
+            this.selectionBox.setMarquee(null);
+            return;
+        }
+        if (drag.moved) this.commit();
+        else if (drag.mode === 'move' && drag.reduceTo) this.setSelection(drag.reduceTo);
     };
 
     private onKeyDown = (e: KeyboardEvent) => {
@@ -527,6 +712,12 @@ export default class LevelEditor implements EditorActions {
         } else if (mod && key === 'd') {
             e.preventDefault();
             this.duplicate();
+        } else if (mod && key === 'g') {
+            e.preventDefault();
+            e.shiftKey ? this.ungroup() : this.group();
+        } else if (mod && key === 'a') {
+            e.preventDefault();
+            this.selectAll();
         } else if (key === 'delete' || key === 'backspace') {
             e.preventDefault();
             this.remove();
@@ -536,13 +727,15 @@ export default class LevelEditor implements EditorActions {
             this.togglePreview();
         } else if (key === 'escape') {
             this.select(null);
-        } else if (key.startsWith('arrow') && this.selected) {
+        } else if (key.startsWith('arrow') && this.selection.length) {
             e.preventDefault();
             const step = e.shiftKey ? 1 : GRID_STEP;
-            const { x, y } = this.selected.data.position;
             const dx = key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0;
             const dy = key === 'arrowdown' ? -step : key === 'arrowup' ? step : 0;
-            this.updateEntity(this.selected, { x: x + dx, y: y + dy });
+            this.setPreview(false);
+            this.moveSelectionBy(dx, dy);
+            this.renderInspector();
+            this.commit();
         }
     };
 }

@@ -67,6 +67,11 @@ export default class EditorViewport {
         this.camera.position.set(p.x, p.y, 5);
     }
 
+    /** Taille d'un pixel écran en unités monde (dépend du zoom). */
+    get unitsPerPixel() {
+        return (this.camera.top - this.camera.bottom) / this.camera.zoom / this.canvas.clientHeight;
+    }
+
     startPan(e: PointerEvent) {
         this.panning = { x: e.clientX, y: e.clientY };
         this.canvas.style.cursor = 'grabbing';
@@ -75,7 +80,7 @@ export default class EditorViewport {
     /** @returns true si l'événement a été consommé par le déplacement de la vue */
     movePan(e: PointerEvent) {
         if (!this.panning) return false;
-        const unitsPerPixel = (this.camera.top - this.camera.bottom) / this.camera.zoom / this.canvas.clientHeight;
+        const { unitsPerPixel } = this;
         this.camera.position.x -= (e.clientX - this.panning.x) * unitsPerPixel;
         this.camera.position.y += (e.clientY - this.panning.y) * unitsPerPixel;
         this.panning = { x: e.clientX, y: e.clientY };
