@@ -6,7 +6,7 @@ import { OrbeDesc } from '../levels/types';
 export default class Orbe extends Sprite {
     hasBeenCollected: boolean = false;
 
-    levitationAmplitude: number = 0.002;
+    levitationAmplitude: number = 0.003;
     levitationFrequency: number = 0.0025;
 
     constructor(desc: OrbeDesc, options: { alwaysVisible?: boolean } = {}) {
