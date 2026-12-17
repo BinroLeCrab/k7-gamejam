@@ -90,6 +90,22 @@ const level: LevelDesc = {
             scale: 12,
             zIndex: -0.4,
         },
+        {
+            id: 'set-mfn7lv',
+            spriteName: 'Violet_1.PNG',
+            atlasName: 'crystals',
+            position: { x: 0.53, y: 1.83 },
+            scale: 6,
+            zIndex: -0.8,
+        },
+        {
+            id: 'set-q5gz75',
+            spriteName: 'Violet_2.PNG',
+            atlasName: 'crystals',
+            position: { x: 0.866, y: 1.801 },
+            scale: 6,
+            zIndex: -2,
+        },
     ],
     entry: {
         id: 'entry-sym151',
