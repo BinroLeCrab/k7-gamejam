@@ -214,6 +214,10 @@ function validateDesc(desc) {
     if (badBloom) return `${badBloom.id} : bloomIntensity doit être un nombre positif.`;
     const badGroup = all.find((s) => s?.group !== undefined && !(typeof s.group === 'string' && s.group));
     if (badGroup) return `${badGroup.id} : group doit être un texte non vide.`;
+    const isHitbox = (h) =>
+        h && ['x', 'y', 'w', 'h'].every((k) => typeof h[k] === 'number' && Number.isFinite(h[k])) && h.w > 0 && h.h > 0;
+    const badHitbox = all.find((s) => s?.hitbox !== undefined && !isHitbox(s.hitbox));
+    if (badHitbox) return `${badHitbox.id} : hitbox invalide (x, y, w, h numériques, w et h positifs).`;
     if (!isSprite(desc.exit)) return 'Porte de sortie invalide.';
     if (desc.sets !== undefined) {
         if (!Array.isArray(desc.sets) || !desc.sets.every(isSprite)) return 'Décors invalides.';
@@ -268,6 +272,7 @@ const KEY_ORDER = [
     'zIndex',
     'color',
     'bloomIntensity',
+    'hitbox',
     'group',
     'movement',
     'path',
@@ -324,6 +329,10 @@ function pickSprite(s, withColor) {
     // absent : valeur par défaut du type (1, ou 0 pour un décor)
     if (typeof s.bloomIntensity === 'number') out.bloomIntensity = round(s.bloomIntensity);
     if (withColor) out.color = s.color ?? 'all';
+    if (s.hitbox) {
+        const { x, y, w, h } = s.hitbox;
+        out.hitbox = { x: round(x), y: round(y), w: round(w), h: round(h) };
+    }
     if (typeof s.group === 'string' && s.group) out.group = s.group;
     return out;
 }

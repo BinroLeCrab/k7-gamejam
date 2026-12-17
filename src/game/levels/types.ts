@@ -27,6 +27,11 @@ export interface SpriteDesc {
     color?: K7Color
     /** Part du sprite envoyée au bloom : 0 = aucun bloom. Si absent : DEFAULT_BLOOM_INTENSITY (DEFAULT_SET_BLOOM_INTENSITY pour un décor). */
     bloomIntensity?: number
+    /**
+     * Zone de collision, relative au sprite : x / y = décalage du centre, w / h = taille, en fractions de la taille du sprite.
+     * Absent : tout le sprite. Suit l'échelle de l'objet.
+     */
+    hitbox?: Hitbox
     /** Groupe dans l'éditeur (objets sélectionnés, déplacés et redimensionnés ensemble). Ignoré par le jeu. */
     group?: string
 }
@@ -115,6 +120,16 @@ export const DEFAULT_BLOOM_INTENSITY = 1;
 /** Bloom d'un décor quand sa description n'en précise pas : aucun (un fond qui brille noierait la scène). */
 export const DEFAULT_SET_BLOOM_INTENSITY = 0;
 export const BLOOM_INTENSITY_MAX = 5;
+
+/** Hitbox relative au sprite (voir SpriteDesc.hitbox). */
+export interface Hitbox {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+export const FULL_HITBOX: Hitbox = { x: 0, y: 0, w: 1, h: 1 };
 
 export interface AABB {
     x: number;

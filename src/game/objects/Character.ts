@@ -11,9 +11,11 @@ import { EventEmitter } from '../../utils/EventEmitter';
 /** Tolérance de contact, en unités monde. */
 const COLLISION_EPSILON = 1e-4;
 
-/** Position du solide au début de la frame (les plateformes mobiles ont déjà bougé quand le personnage se met à jour). */
+/** Centre de la hitbox du solide au début de la frame (les plateformes mobiles ont déjà bougé quand le personnage se met à jour). */
 function previousSolidPosition(solid: Sprite | MovingPlatform) {
-    return solid instanceof MovingPlatform ? solid.previousPosition : solid.getTransform();
+    if (!(solid instanceof MovingPlatform)) return solid.getHitbox();
+    const offset = solid.getHitboxOffset();
+    return { x: solid.previousPosition.x + offset.x, y: solid.previousPosition.y + offset.y };
 }
 
 export default class Character extends EventEmitter {
@@ -86,7 +88,7 @@ export default class Character extends EventEmitter {
 
         // --- Collectibles ---
         for (const collectible of collectibles) {
-            const collectibleTransform = collectible.getTransform();
+            const collectibleTransform = collectible.getHitbox();
             if (!overlaps(this.box, collectibleTransform)) continue;
             collectible.collect();
         }
@@ -105,7 +107,7 @@ export default class Character extends EventEmitter {
         this.sprite.mesh.position.x += (this.velocityX + platformVelocityX) * dt;
 
         for (const solid of solids) {
-            const t = solid.getTransform();
+            const t = solid.getHitbox();
             const halfW = (this.width + t.w) / 2;
             const halfH = (this.height + t.h) / 2;
             if (!this.penetrates(t, halfW, halfH)) continue;
@@ -133,7 +135,7 @@ export default class Character extends EventEmitter {
         this.groundPlatform = null;
 
         for (const solid of solids) {
-            const t = solid.getTransform();
+            const t = solid.getHitbox();
             const halfW = (this.width + t.w) / 2;
             const halfH = (this.height + t.h) / 2;
             if (!this.penetrates(t, halfW, halfH)) continue;

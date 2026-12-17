@@ -3,7 +3,8 @@ import { atlases } from '../game/atlas/atlases';
 import type { K7Color } from '../constant/K7';
 import { DEFAULT_SET_Z, LevelDesc, SetVariantSlot, Vec2 } from '../game/levels/types';
 import EditorLevel from './EditorLevel';
-import EditorEntity, { EntitySnapshot, isColorless, isDoor } from './EditorEntity';
+import EditorEntity, { EntitySnapshot, hasCollision, isColorless, isDoor } from './EditorEntity';
+import HitboxGizmo from './HitboxGizmo';
 import EditorViewport, { GRID_STEP, snap } from './EditorViewport';
 import EditorUI, { EditorActions, EntityChange, SelectionChange } from './ui/EditorUI';
 import SelectionBox, { boundsCenter, boundsFromPoints, boundsIntersect, selectionBounds } from './SelectionBox';
@@ -11,6 +12,8 @@ import { EditorApi, LEVEL_NAME_RE, LevelListItem } from './EditorApi';
 import './editor.scss';
 
 const HISTORY_LIMIT = 100;
+/** Groupe des décors d'un niveau : un décor ajouté le rejoint. */
+const SETS_GROUP = 'group-decors';
 
 const unique = <T>(list: T[]) => list.filter((v, i) => list.indexOf(v) === i);
 
@@ -27,7 +30,13 @@ type Drag =
       }
     | { mode: 'path'; entity: EditorEntity; offset: Vec2; handle: number; moved: boolean }
     | { mode: 'scale'; center: Vec2; startDistance: number; starts: Map<EditorEntity, EntitySnapshot>; moved: boolean }
-    | { mode: 'marquee'; start: Vec2; base: EditorEntity[] };
+    | { mode: 'marquee'; start: Vec2; base: EditorEntity[] }
+    /** corner : coin de la hitbox déplacé (-1 : toute la zone, offset = point attrapé - centre). */
+    | { mode: 'hitbox'; entity: EditorEntity; corner: number; anchor: Vec2; offset: Vec2; moved: boolean };
+
+/** Magnétisme des bords de hitbox (unités monde), Maj = libre. */
+const HITBOX_SNAP = GRID_STEP / 5;
+const HITBOX_MIN = 0.02;
 
 /**
  * Éditeur de niveaux (accessible sur /editor en dev).
@@ -54,6 +63,9 @@ export default class LevelEditor implements EditorActions {
 
     private drag: Drag | null = null;
     private selectionBox!: SelectionBox;
+    private hitboxGizmo!: HitboxGizmo;
+    /** Objet dont la hitbox est en cours de réglage (touche B). */
+    hitboxEditing: EditorEntity | null = null;
 
     /** Aperçu animé des plateformes mobiles : temps écoulé, ou null si arrêté. */
     private previewTime: number | null = null;
@@ -71,6 +83,7 @@ export default class LevelEditor implements EditorActions {
         await this.game.atlasManager.loadVariants(this.game.atlasManager.variantNames);
         this.viewport = new EditorViewport();
         this.selectionBox = new SelectionBox();
+        this.hitboxGizmo = new HitboxGizmo();
         this.ui = new EditorUI(this);
         this.ui.setLayerPreview(this.layerPreview);
         this.ui.setSetsLocked(this.setsLocked);
@@ -89,7 +102,9 @@ export default class LevelEditor implements EditorActions {
         const now = performance.now();
         const dt = (now - this.lastFrame) / 1000;
         this.lastFrame = now;
-        this.selectionBox?.update(this.selection, this.helpersVisible, this.viewport.unitsPerPixel);
+        const upp = this.viewport.unitsPerPixel;
+        this.selectionBox?.update(this.selection, this.helpersVisible && !this.hitboxEditing, upp);
+        this.hitboxGizmo?.update(this.hitboxEditing, this.helpersVisible, upp);
         if (this.previewTime === null || !this.level) return;
         this.previewTime += Math.min(dt, 1 / 15);
         this.level.entities.forEach((e) => e.preview(this.previewTime));
@@ -144,6 +159,9 @@ export default class LevelEditor implements EditorActions {
     /** Remplace les objets affichés par ceux de la description. */
     private setLevel(desc: LevelDesc, selectedIds: string[] = []) {
         this.setPreview(false);
+        // les objets vont être recréés : on reprendra le réglage de hitbox sur le nouvel objet
+        const editingId = this.hitboxEditing?.id;
+        this.hitboxEditing = null;
         this.level?.dispose();
         this.selection = [];
         this.level = new EditorLevel(desc);
@@ -151,6 +169,7 @@ export default class LevelEditor implements EditorActions {
         this.renderSetVariants();
         const level = this.level;
         this.setSelection(selectedIds.map((id) => level.find(id)).filter((e): e is EditorEntity => !!e));
+        if (editingId && this.selected?.id === editingId) this.setHitboxEditing(this.selected);
         this.updateTitle();
     }
 
@@ -296,6 +315,8 @@ export default class LevelEditor implements EditorActions {
 
     setSelection(entities: EditorEntity[]) {
         const next = unique(entities);
+        // le réglage de hitbox s'arrête dès que l'objet n'est plus seul sélectionné
+        if (this.hitboxEditing && !(next.length === 1 && next[0] === this.hitboxEditing)) this.setHitboxEditing(null);
         this.selection.forEach((e) => !next.includes(e) && e.setSelected(false));
         next.forEach((e) => !e.selected && e.setSelected(true));
         this.selection = next;
@@ -401,7 +422,11 @@ export default class LevelEditor implements EditorActions {
             scale: last?.data.scale ?? 1,
             color: 'all',
             zIndex: last?.data.zIndex ?? DEFAULT_SET_Z,
+            // rejoint le groupe des décors (celui du dernier décor s'il en a un)
+            group: last ? (last.group ?? SETS_GROUP) : SETS_GROUP,
         });
+        if (last && !last.group) last.setGroup(SETS_GROUP);
+        this.level.cleanGroups();
         this.applyLayerPreview();
         this.select(entity);
         this.commit();
@@ -438,6 +463,32 @@ export default class LevelEditor implements EditorActions {
         this.ui.renderSetVariants(this.level?.setVariants, this.game.atlasManager.variantNames);
     }
 
+    /** Active / arrête le réglage de la hitbox de l'objet sélectionné (touche B). */
+    toggleHitboxEdit = () => {
+        const entity = this.selected;
+        if (this.hitboxEditing) return this.setHitboxEditing(null);
+        if (!entity || !hasCollision(entity.kind)) {
+            this.ui.setStatus('Sélectionne une plateforme, une orbe ou la porte de sortie pour régler sa hitbox.', 'error');
+            return;
+        }
+        if (!this.helpersVisible) this.toggleHelpers();
+        this.setHitboxEditing(entity);
+    };
+
+    private setHitboxEditing(entity: EditorEntity | null) {
+        if (this.hitboxEditing) {
+            this.hitboxEditing.editingHitbox = false;
+            this.hitboxEditing.refresh();
+        }
+        this.hitboxEditing = entity;
+        if (entity) {
+            entity.editingHitbox = true;
+            entity.refresh();
+            this.setPreview(false);
+        }
+        this.renderInspector();
+    }
+
     toggleHelpers = () => {
         this.helpersVisible = !this.helpersVisible;
         localStorage.setItem('k7-editor-helpers-hidden', String(!this.helpersVisible));
@@ -469,6 +520,7 @@ export default class LevelEditor implements EditorActions {
         if (change.scale !== undefined) entity.setScale(change.scale);
         if (change.zIndex !== undefined) entity.setZIndex(change.zIndex);
         if (change.bloomIntensity !== undefined) entity.setBloomIntensity(change.bloomIntensity);
+        if (change.hitbox !== undefined) entity.setHitbox(change.hitbox ?? undefined);
         if (change.color !== undefined) {
             entity.setColor(change.color);
             this.applyLayerPreview();
@@ -489,7 +541,10 @@ export default class LevelEditor implements EditorActions {
         this.commit();
     };
 
-    /** Duplique la sélection (sauf les portes) ; un groupe copié devient un nouveau groupe. */
+    /**
+     * Duplique la sélection (sauf les portes). Un groupe copié en entier devient un nouveau groupe ;
+     * un objet copié seul reste dans le groupe de l'original (ex. un décor reste avec les décors).
+     */
     duplicate = () => {
         const level = this.level;
         const sources = this.selection.filter((e) => !isDoor(e.kind));
@@ -497,7 +552,8 @@ export default class LevelEditor implements EditorActions {
         const groups = new Map<string, string>();
         const copies = sources.map((source) => {
             const { group } = source;
-            if (group && !groups.has(group)) groups.set(group, level.newGroupId());
+            const whole = !!group && level.groupMembers(group).every((m) => sources.includes(m));
+            if (group && !groups.has(group)) groups.set(group, whole ? level.newGroupId() : group);
             return level.add(source.kind, {
                 ...source.data,
                 id: level.newId(source.kind),
@@ -578,6 +634,27 @@ export default class LevelEditor implements EditorActions {
             return;
         }
 
+        // Réglage de la hitbox : coins, puis intérieur de la zone
+        const editing = this.hitboxEditing;
+        if (editing) {
+            const box = editing.hitboxBounds();
+            const corners = HitboxGizmo.corners(box);
+            const corner = this.hitboxGizmo.pickCorner(p);
+            const inside = p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY;
+            if (corner !== -1 || inside) {
+                const center = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
+                this.drag = {
+                    mode: 'hitbox',
+                    entity: editing,
+                    corner,
+                    anchor: corner === -1 ? center : corners[(corner + 2) % 4],
+                    offset: { x: p.x - center.x, y: p.y - center.y },
+                    moved: false,
+                };
+                return;
+            }
+        }
+
         // Poignée de redimensionnement de la sélection
         const bounds = selectionBounds(this.selection);
         if (bounds && this.selectionBox.hitHandle(p)) {
@@ -634,6 +711,32 @@ export default class LevelEditor implements EditorActions {
         const drag = this.drag;
         if (!drag) return;
         const p = this.viewport.screenToWorld(e.clientX, e.clientY);
+
+        if (drag.mode === 'hitbox') {
+            const step = e.shiftKey ? 0.001 : HITBOX_SNAP;
+            const s = (v: number) => Math.round(v / step) * step;
+            const box = drag.entity.hitboxBounds();
+            let cx: number, cy: number, w: number, h: number;
+            if (drag.corner === -1) {
+                cx = s(p.x - drag.offset.x);
+                cy = s(p.y - drag.offset.y);
+                w = box.maxX - box.minX;
+                h = box.maxY - box.minY;
+            } else {
+                // le coin opposé reste en place
+                const x = s(p.x);
+                const y = s(p.y);
+                w = Math.max(Math.abs(x - drag.anchor.x), HITBOX_MIN);
+                h = Math.max(Math.abs(y - drag.anchor.y), HITBOX_MIN);
+                cx = drag.anchor.x + (Math.sign(x - drag.anchor.x) || 1) * (w / 2);
+                cy = drag.anchor.y + (Math.sign(y - drag.anchor.y) || 1) * (h / 2);
+            }
+            const t = drag.entity.sprite.getTransform();
+            drag.entity.setHitbox({ x: (cx - t.x) / t.w, y: (cy - t.y) / t.h, w: w / t.w, h: h / t.h });
+            drag.moved = true;
+            this.renderInspector();
+            return;
+        }
 
         if (drag.mode === 'marquee') {
             const rect = boundsFromPoints(drag.start, p);
@@ -721,12 +824,15 @@ export default class LevelEditor implements EditorActions {
         } else if (key === 'delete' || key === 'backspace') {
             e.preventDefault();
             this.remove();
+        } else if (key === 'b' && !mod) {
+            this.toggleHitboxEdit();
         } else if (key === 'h' && !mod) {
             this.toggleHelpers();
         } else if (key === 'p' && !mod) {
             this.togglePreview();
         } else if (key === 'escape') {
-            this.select(null);
+            if (this.hitboxEditing) this.setHitboxEditing(null);
+            else this.select(null);
         } else if (key.startsWith('arrow') && this.selection.length) {
             e.preventDefault();
             const step = e.shiftKey ? 1 : GRID_STEP;

@@ -13,6 +13,7 @@ import {
     SET_Z_MAX,
     SET_Z_MIN,
     DoorDesc,
+    Hitbox,
     OrbeDesc,
     PlatformDesc,
     PlatformMovement,
@@ -36,6 +37,9 @@ export const KIND_LABELS: Record<EntityKind, string> = {
 /** Les portes n'ont pas de couleur et ne peuvent pas être supprimées. */
 export const isDoor = (kind: EntityKind) => kind === 'entry' || kind === 'exit';
 
+/** Objets avec une collision dans le jeu : leur hitbox se règle (la porte d'entrée ne sert qu'au point de départ). */
+export const hasCollision = (kind: EntityKind) => kind === 'platform' || kind === 'orbe' || kind === 'exit';
+
 /** Sans couleur K7 : les portes, et les décors (leur aspect suit la table de variantes du niveau). */
 export const isColorless = (kind: EntityKind) => isDoor(kind) || kind === 'set';
 
@@ -55,6 +59,8 @@ export interface EntityData {
     zIndex?: number;
     /** Part envoyée au bloom ; absent = valeur par défaut du type (voir defaultBloomIntensity). */
     bloomIntensity?: number;
+    /** Zone de collision relative au sprite (voir SpriteDesc.hitbox) ; absente : tout le sprite. */
+    hitbox?: Hitbox;
     /** Groupe de l'objet : les objets d'un même groupe se sélectionnent, se déplacent et se redimensionnent ensemble. */
     group?: string;
 }
@@ -83,6 +89,7 @@ const OUTLINE_COLORS: Record<string, number> = {
     selected: 0xffd400,
 };
 const PATH_COLOR = 0xff9f1c;
+export const HITBOX_COLOR = 0xff3b6b;
 const HANDLE_SIZE = 0.2;
 
 /** Profondeur par type : les orbes passent devant les portes, devant les plateformes. */
@@ -130,7 +137,11 @@ export default class EditorEntity {
     data: EntityData;
     sprite: Sprite;
     outline: THREE.LineSegments;
+    /** Zone de collision : affichée quand elle diffère du sprite, ou pendant son réglage. */
+    hitboxOutline: THREE.LineSegments;
     selected = false;
+    /** Hitbox en cours de réglage (poignées affichées par HitboxGizmo). */
+    editingHitbox = false;
 
     private pathLines: THREE.LineSegments | null = null;
     private handles: THREE.Mesh[] = [];
@@ -143,6 +154,7 @@ export default class EditorEntity {
             ...data,
             position: { ...data.position },
             movement: data.movement ? cloneMovement(data.movement) : undefined,
+            hitbox: data.hitbox ? { ...data.hitbox } : undefined,
         };
         if (kind === 'platform') this.data.type ??= 'static';
         if (kind === 'set') this.data.zIndex ??= DEFAULT_SET_Z;
@@ -155,6 +167,12 @@ export default class EditorEntity {
         const geometry = new THREE.BufferGeometry().setFromPoints(rectSegments(0, 0, 1, 1, 0));
         this.outline = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ transparent: true, depthTest: false }));
         webgl.scene.add(this.outline);
+        this.hitboxOutline = new THREE.LineSegments(
+            geometry.clone(),
+            new THREE.LineBasicMaterial({ color: HITBOX_COLOR, transparent: true, depthTest: false }),
+        );
+        this.hitboxOutline.renderOrder = 9;
+        webgl.scene.add(this.hitboxOutline);
         this.refresh();
     }
 
@@ -257,6 +275,25 @@ export default class EditorEntity {
         this.sprite.bloomIntensity.value = v;
     }
 
+    /**
+     * Règle la zone de collision (fractions de la taille du sprite). undefined, ou la taille du sprite : pas de hitbox enregistrée.
+     */
+    setHitbox(hitbox: Hitbox | undefined) {
+        if (!hasCollision(this.kind)) return;
+        const r = (v: number) => Math.round(v * 1000) / 1000;
+        let h = hitbox && { x: r(hitbox.x), y: r(hitbox.y), w: Math.max(0.01, r(hitbox.w)), h: Math.max(0.01, r(hitbox.h)) };
+        if (h && h.x === 0 && h.y === 0 && h.w === 1 && h.h === 1) h = undefined;
+        this.data.hitbox = h;
+        this.sprite.hitbox = h && { ...h };
+        this.refresh();
+    }
+
+    /** Zone de collision en unités monde. */
+    hitboxBounds() {
+        const t = this.sprite.getHitbox();
+        return { minX: t.x - t.w / 2, minY: t.y - t.h / 2, maxX: t.x + t.w / 2, maxY: t.y + t.h / 2 };
+    }
+
     setZIndex(zIndex: number) {
         if (this.kind !== 'set') return;
         // au-delà de SET_Z_MAX le décor passerait derrière la caméra
@@ -337,7 +374,17 @@ export default class EditorEntity {
         this.updatePath();
     }
 
+    private updateHitboxOutline() {
+        const hb = this.sprite.getHitbox();
+        this.hitboxOutline.visible =
+            EditorEntity.helpersVisible && hasCollision(this.kind) && (!!this.data.hitbox || this.editingHitbox);
+        this.hitboxOutline.position.set(hb.x, hb.y, this.z + 0.006);
+        this.hitboxOutline.scale.set(hb.w, hb.h, 1);
+        (this.hitboxOutline.material as THREE.Material).opacity = this.dimmed ? 0.2 : this.editingHitbox ? 1 : 0.7;
+    }
+
     private updateOutline() {
+        this.updateHitboxOutline();
         const t = this.sprite.getTransform();
         this.outline.visible = EditorEntity.helpersVisible;
         this.outline.position.set(t.x, t.y, this.z + 0.005);
@@ -408,7 +455,7 @@ export default class EditorEntity {
 
     toDesc(): PlatformDesc | OrbeDesc | DoorDesc | SpriteDesc {
         const { id, spriteName, atlasName, position, scale, color } = this.data;
-        const { bloomIntensity, group } = this.data;
+        const { bloomIntensity, group, hitbox } = this.data;
         const base = {
             id,
             spriteName,
@@ -416,6 +463,7 @@ export default class EditorEntity {
             position: { ...position },
             scale: scale ?? DEFAULT_SCALE,
             ...(bloomIntensity !== undefined && { bloomIntensity }),
+            ...(hitbox && { hitbox: { ...hitbox } }),
             ...(group && { group }),
         };
         if (this.kind === 'set') return { ...base, zIndex: this.data.zIndex ?? DEFAULT_SET_Z };
@@ -429,8 +477,10 @@ export default class EditorEntity {
     dispose() {
         this.sprite.dispose();
         this.disposePath();
-        webgl.scene.remove(this.outline);
-        this.outline.geometry.dispose();
-        (this.outline.material as THREE.Material).dispose();
+        [this.outline, this.hitboxOutline].forEach((line) => {
+            webgl.scene.remove(line);
+            line.geometry.dispose();
+            (line.material as THREE.Material).dispose();
+        });
     }
 }

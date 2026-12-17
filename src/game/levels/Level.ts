@@ -101,11 +101,11 @@ export default class Level {
     }
 
     getPlatformTransforms(): AABB[] {
-        return this.platforms.filter((p) => p.visible).map((p) => p.getTransform());
+        return this.platforms.filter((p) => p.visible).map((p) => p.getHitbox());
     }
 
     getExitDoorTransform(): AABB {
-        return this.exitDoor.getTransform();
+        return this.exitDoor.getHitbox();
     }
 
     getOrbes(): Orbe[] {

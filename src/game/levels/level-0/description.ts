@@ -17,6 +17,7 @@ const level: LevelDesc = {
             position: { x: 5.5, y: 2.25 },
             scale: 12,
             zIndex: -4,
+            group: 'group-decors',
         },
         {
             id: 'set-149l5t',
@@ -25,6 +26,7 @@ const level: LevelDesc = {
             position: { x: 1.5, y: 2 },
             scale: 12,
             zIndex: -5,
+            group: 'group-decors',
         },
         {
             id: 'set-iqyoto',
@@ -33,6 +35,7 @@ const level: LevelDesc = {
             position: { x: 1.25, y: 1.75 },
             scale: 12,
             zIndex: -10,
+            group: 'group-decors',
         },
         {
             id: 'set-auuics',
@@ -41,6 +44,7 @@ const level: LevelDesc = {
             position: { x: -2.25, y: 2.25 },
             scale: 12,
             zIndex: -3,
+            group: 'group-decors',
         },
         {
             id: 'set-k00rid',
@@ -49,6 +53,7 @@ const level: LevelDesc = {
             position: { x: 0.75, y: 1.5 },
             scale: 12,
             zIndex: -2,
+            group: 'group-decors',
         },
         {
             id: 'set-csheap',
@@ -57,6 +62,7 @@ const level: LevelDesc = {
             position: { x: 1.3, y: 2 },
             scale: 12,
             zIndex: -1,
+            group: 'group-decors',
         },
         {
             id: 'set-obqcu7',
@@ -65,6 +71,7 @@ const level: LevelDesc = {
             position: { x: 1.25, y: 1.75 },
             scale: 12,
             zIndex: 3,
+            group: 'group-decors',
         },
         {
             id: 'set-t1mpxh',
@@ -73,6 +80,7 @@ const level: LevelDesc = {
             position: { x: 0.5, y: 1.75 },
             scale: 12,
             zIndex: -0.9,
+            group: 'group-decors',
         },
         {
             id: 'set-0g0gt8',
@@ -81,6 +89,7 @@ const level: LevelDesc = {
             position: { x: 1.25, y: 1.75 },
             scale: 12,
             zIndex: 4,
+            group: 'group-decors',
         },
         {
             id: 'set-dlqf8w',
@@ -89,6 +98,7 @@ const level: LevelDesc = {
             position: { x: 1.25, y: 1.75 },
             scale: 12,
             zIndex: 4,
+            group: 'group-decors',
         },
         {
             id: 'set-mfn7lv',
@@ -97,6 +107,7 @@ const level: LevelDesc = {
             position: { x: 0.53, y: 1.83 },
             scale: 6,
             zIndex: -0.8,
+            group: 'group-decors',
         },
         {
             id: 'set-q5gz75',
@@ -105,6 +116,7 @@ const level: LevelDesc = {
             position: { x: 0.866, y: 1.801 },
             scale: 6,
             zIndex: -2,
+            group: 'group-decors',
         },
     ],
     entry: {

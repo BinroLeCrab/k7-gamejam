@@ -5,7 +5,7 @@ import { diffuseColor, mrt, smoothstep, texture, uniform, uv, vec2, vec4 } from 
 import { webgl } from '../../../main';
 import { K7 } from '../../constant/K7';
 import type { K7Color } from '../../constant/K7';
-import { AABB, DEFAULT_BLOOM_INTENSITY, DEFAULT_SCALE, Vec2 } from '../levels/types';
+import { AABB, DEFAULT_BLOOM_INTENSITY, DEFAULT_SCALE, Hitbox, Vec2 } from '../levels/types';
 
 export interface SpriteOptions {
     id: string;
@@ -20,6 +20,8 @@ export interface SpriteOptions {
     alwaysVisible?: boolean;
     /** Part du sprite envoyée au bloom (0 : aucun bloom). 1 par défaut. */
     bloomIntensity?: number;
+    /** Zone de collision relative au sprite (voir SpriteDesc.hitbox). Absent : tout le sprite. */
+    hitbox?: Hitbox;
 }
 
 export default class Sprite {
@@ -43,6 +45,9 @@ export default class Sprite {
     /** Part du sprite envoyée au bloom, écrite dans la sortie MRT « bloomIntensity » (voir PostProcessing). */
     bloomIntensity = uniform(DEFAULT_BLOOM_INTENSITY);
     private listensToLayers = false;
+    /** Zone de collision relative au sprite ; undefined : tout le sprite. */
+    hitbox: Hitbox | undefined;
+    private hitboxBounds: AABB = { x: 0, y: 0, w: 0, h: 0 };
 
     /** Réglages de transition communs à tous les sprites (modifiables dans le panneau de debug). */
     static transition = {
@@ -68,6 +73,7 @@ export default class Sprite {
         this.alwaysVisible = options.alwaysVisible ?? false;
         this.inXY = { ...options.position };
         if (options.bloomIntensity !== undefined) this.bloomIntensity.value = options.bloomIntensity;
+        this.hitbox = options.hitbox ? { ...options.hitbox } : undefined;
     }
 
     /** Crée le mesh et l'ajoute à la scène : à appeler après le constructeur (les sous-classes ont alors leurs champs initialisés). */
@@ -226,6 +232,26 @@ export default class Sprite {
 
     getTransform() {
         return this.transform;
+    }
+
+    /** Zone de collision en unités monde (le sprite entier sans hitbox réglée). */
+    getHitbox(): AABB {
+        const t = this.transform;
+        const hb = this.hitbox;
+        if (!hb) return t;
+        const box = this.hitboxBounds;
+        box.x = t.x + hb.x * t.w;
+        box.y = t.y + hb.y * t.h;
+        box.w = hb.w * t.w;
+        box.h = hb.h * t.h;
+        return box;
+    }
+
+    /** Décalage du centre de la hitbox par rapport au centre du sprite, en unités monde. */
+    getHitboxOffset() {
+        const hb = this.hitbox;
+        const t = this.transform;
+        return hb ? { x: hb.x * t.w, y: hb.y * t.h } : { x: 0, y: 0 };
     }
 
     /**

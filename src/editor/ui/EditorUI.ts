@@ -1,5 +1,5 @@
 import { K7, K7Color } from '../../constant/K7';
-import EditorEntity, { EntityKind, KIND_LABELS, isColorless } from '../EditorEntity';
+import EditorEntity, { EntityKind, KIND_LABELS, hasCollision, isColorless } from '../EditorEntity';
 import type { LevelListItem } from '../EditorApi';
 import AtlasPicker from './AtlasPicker';
 import { button, el } from './dom';
@@ -10,6 +10,8 @@ import {
     SET_VARIANT_SLOTS,
     SET_Z_MAX,
     SET_Z_MIN,
+    FULL_HITBOX,
+    type Hitbox,
     type PlatformMovement,
     type PlatformType,
     type SetVariantSlot,
@@ -26,6 +28,8 @@ export interface EntityChange {
     movement?: Partial<PlatformMovement>;
     zIndex?: number;
     bloomIntensity?: number;
+    /** null : retire la hitbox réglée (retour au sprite entier). */
+    hitbox?: Hitbox | null;
 }
 
 /** Modification de plusieurs objets à la fois : centre de la sélection, facteur d'échelle, bloom. */
@@ -60,6 +64,7 @@ export interface EditorActions {
     ungroup(): void;
     togglePreview(): void;
     setFrame(atlasName: string, spriteName: string): void;
+    toggleHitboxEdit(): void;
     duplicate(): void;
     remove(): void;
     setLayerPreview(color: K7Color): void;
@@ -209,6 +214,7 @@ export default class EditorUI {
                     el('li', {}, 'Ctrl+Z / Ctrl+Maj+Z · Ctrl+S · Échap'),
                     el('li', {}, 'P : animer les plateformes mobiles'),
                     el('li', {}, 'H : afficher / masquer les repères'),
+                    el('li', {}, 'B : régler la hitbox (coins rouges, Maj = libre)'),
                 ),
             ),
         );
@@ -399,6 +405,7 @@ export default class EditorUI {
             ),
             kind === 'set' &&
             el('p', { className: 'hint' }, `Négatif : derrière les plateformes. Positif : devant (max ${SET_Z_MAX}).`),
+            hasCollision(kind) && this.renderHitboxFields(entity),
             kind === 'platform' && this.renderPlatformFields(entity, numberField),
             (kind === 'platform' || kind === 'orbe' || kind === 'set') &&
             el(
@@ -409,6 +416,50 @@ export default class EditorUI {
             ),
         ];
         this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));
+    }
+
+    /** Zone de collision : en pourcentage de la taille du sprite (décalage du centre et taille). */
+    private renderHitboxFields(entity: EditorEntity) {
+        const hb = entity.data.hitbox ?? FULL_HITBOX;
+        const editing = entity.editingHitbox;
+        const pct = (v: number) => Math.round(v * 1000) / 10;
+        const set = (change: Partial<Hitbox>) =>
+            this.actions.updateEntity(entity, { hitbox: { ...hb, ...change } });
+        return el(
+            'div',
+            { className: 'hitbox-fields' },
+            el('h4', {}, 'Hitbox'),
+            el(
+                'div',
+                { className: 'button-row' },
+                button(editing ? '✓ Terminer' : '✎ Régler dans la vue', this.actions.toggleHitboxEdit, {
+                    title: 'B',
+                    className: editing ? 'active' : '',
+                }),
+                button('Sprite entier', () => this.actions.updateEntity(entity, { hitbox: null }), {
+                    disabled: !entity.data.hitbox,
+                    title: 'Revenir à une hitbox de la taille du sprite',
+                }),
+            ),
+            el(
+                'div',
+                { className: 'field-row' },
+                numberField('Décalage X %', pct(hb.x), 1, (x) => set({ x: x / 100 })),
+                numberField('Décalage Y %', pct(hb.y), 1, (y) => set({ y: y / 100 })),
+            ),
+            el(
+                'div',
+                { className: 'field-row' },
+                numberField('Largeur %', pct(hb.w), 1, (w) => set({ w: w / 100 }), 1),
+                numberField('Hauteur %', pct(hb.h), 1, (h) => set({ h: h / 100 }), 1),
+            ),
+            editing &&
+                el(
+                    'p',
+                    { className: 'hint' },
+                    'Glisse un coin rouge pour redimensionner, l’intérieur pour déplacer. Échap ou B pour terminer.',
+                ),
+        );
     }
 
     /** Plusieurs objets : centre, facteur d'échelle et bloom communs, groupement. */
