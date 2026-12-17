@@ -66,8 +66,13 @@ export default class Sprite {
     }
 
     /** Crée le mesh et l'ajoute à la scène : à appeler après le constructeur (les sous-classes ont alors leurs champs initialisés). */
+    /** Le sprite réagit aux changements de calque K7 (surchargé par les décors). */
+    protected get followsLayers() {
+        return this.color !== 'all' && !this.alwaysVisible;
+    }
+
     init() {
-        const hasLayer = this.color !== 'all' && !this.alwaysVisible;
+        const hasLayer = this.followsLayers;
         // avant createSprite() : createMaterial() en a besoin
         if (hasLayer) this.transitionTexture = Sprite.getTransitionTexture();
 

@@ -3,6 +3,7 @@ import { baluchonAtlas } from './imports/baluchonAtlas';
 import { bgAtlas } from './imports/bgAtlas';
 import { orbesAtlas } from './imports/orbesAtlas';
 import { platformAtlas } from './imports/platformsAtlas';
+import { yellowBgs } from './imports/yellow-bgs';
 import { AtlasResource } from './types';
 
 //resourcePath,
@@ -31,5 +32,16 @@ export const atlases: AtlasResource[] = [
         name: 'baluchon',
         resourcePath: `${import.meta.env.BASE_URL}textures/atlases/baluchon.png`,
         atlasData: baluchonAtlas,
-    }
+    },
+    {
+        name: 'bgs',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/yellow.png`,
+        atlasData: yellowBgs,
+        variants: {
+            yellow: `${import.meta.env.BASE_URL}textures/atlases/yellow.png`,
+            purple: `${import.meta.env.BASE_URL}textures/atlases/purple.png`,
+            gray: `${import.meta.env.BASE_URL}textures/atlases/gray.png`,
+            blue: `${import.meta.env.BASE_URL}textures/atlases/blue.png`,
+        },
+    },
 ];

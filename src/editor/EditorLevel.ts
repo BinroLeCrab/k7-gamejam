@@ -1,14 +1,17 @@
 import EditorEntity, { EntityData, EntityKind, generateId } from './EditorEntity';
-import { DEFAULT_SCALE, LevelDesc, PlatformDesc, SpriteDesc } from '../game/levels/types';
+import { DEFAULT_SCALE, LevelDesc, PlatformDesc, SetVariants, SpriteDesc } from '../game/levels/types';
 import type { K7Color } from '../constant/K7';
 
 /** Le niveau en cours d'édition : ses objets et leur conversion vers/depuis LevelDesc. */
 export default class EditorLevel {
     name: string;
     entities: EditorEntity[] = [];
+    /** Variantes des décors par calque (voir LevelDesc.setVariants). */
+    setVariants: SetVariants | undefined;
 
     constructor(desc: LevelDesc) {
         this.name = desc.name;
+        this.setVariants = desc.setVariants ? { ...desc.setVariants } : undefined;
         const toData = (s: SpriteDesc & { color?: K7Color } & Partial<PlatformDesc>): EntityData => ({
             id: s.id,
             spriteName: s.spriteName,
@@ -28,9 +31,15 @@ export default class EditorLevel {
     }
 
     add(kind: EntityKind, data: EntityData) {
-        const entity = new EditorEntity(kind, data);
+        const entity = new EditorEntity(kind, data, kind === 'set' ? this.setVariants : undefined);
         this.entities.push(entity);
         return entity;
+    }
+
+    /** Remplace la table de variantes et l'applique aux décors (sans animation, sur le calque `layer`). */
+    updateSetVariants(variants: SetVariants | undefined, layer: K7Color) {
+        this.setVariants = variants;
+        this.ofKind('set').forEach((e) => e.setVariants(variants, layer));
     }
 
     remove(entity: EditorEntity) {
@@ -81,6 +90,7 @@ export default class EditorLevel {
         const sets = this.ofKind('set').map((e) => e.toDesc());
         return {
             name: this.name,
+            setVariants: this.setVariants ? { ...this.setVariants } : undefined,
             sets: sets.length ? sets : undefined,
             entry: entry.toDesc(),
             exit: exit.toDesc(),

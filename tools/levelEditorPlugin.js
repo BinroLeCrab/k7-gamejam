@@ -215,6 +215,12 @@ function validateDesc(desc) {
         const badZ = desc.sets.find((s) => s.zIndex !== undefined && !(typeof s.zIndex === 'number' && s.zIndex >= -50 && s.zIndex <= 4));
         if (badZ) return `Décor ${badZ.id} : zIndex hors limites (-50 à 4).`;
     }
+    if (desc.setVariants !== undefined) {
+        const v = desc.setVariants;
+        if (!v || typeof v.neutral !== 'string' || !v.neutral) return 'Variantes des décors : la variante neutre est requise.';
+        const bad = ['red', 'green', 'blue'].find((k) => v[k] !== undefined && typeof v[k] !== 'string');
+        if (bad) return `Variantes des décors : valeur invalide pour « ${bad} ».`;
+    }
     if (!Array.isArray(desc.platforms) || !desc.platforms.every(isSprite)) return 'Plateformes invalides.';
     if (!Array.isArray(desc.orbes) || !desc.orbes.every(isSprite)) return 'Orbes invalides.';
     for (const p of desc.platforms) {
@@ -241,6 +247,11 @@ function validateDesc(desc) {
 
 const KEY_ORDER = [
     'name',
+    'setVariants',
+    'neutral',
+    'red',
+    'green',
+    'blue',
     'sets',
     'id',
     'type',
@@ -266,7 +277,8 @@ const KEY_ORDER = [
 export function generateDescription(desc) {
     const clean = {
         name: desc.name,
-        sets: desc.sets?.length ? desc.sets.map((s) => ({ ...pickSprite(s, true), zIndex: round(s.zIndex ?? -1) })) : undefined,
+        setVariants: pickSetVariants(desc.setVariants),
+        sets: desc.sets?.length ? desc.sets.map((s) => ({ ...pickSprite(s, false), zIndex: round(s.zIndex ?? -1) })) : undefined,
         entry: pickSprite(desc.entry, false),
         exit: pickSprite(desc.exit, false),
         platforms: desc.platforms.map(pickPlatform),
@@ -281,6 +293,15 @@ export function generateDescription(desc) {
         `export default level;`,
         ``,
     ].join('\n');
+}
+
+function pickSetVariants(v) {
+    if (!v?.neutral) return undefined;
+    const out = { neutral: v.neutral };
+    ['red', 'green', 'blue'].forEach((k) => {
+        if (v[k]) out[k] = v[k];
+    });
+    return out;
 }
 
 function pickSprite(s, withColor) {

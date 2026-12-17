@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import Sprite from '../game/objects/Sprite';
 import Set from '../game/objects/Set';
-import { K7 } from '../constant/K7';
 import { webgl } from '../../main';
 import type { K7Color } from '../constant/K7';
 import {
@@ -15,6 +14,7 @@ import {
     PlatformDesc,
     PlatformMovement,
     PlatformType,
+    SetVariants,
     SpriteDesc,
     Vec2,
 } from '../game/levels/types';
@@ -33,8 +33,8 @@ export const KIND_LABELS: Record<EntityKind, string> = {
 /** Les portes n'ont pas de couleur et ne peuvent pas être supprimées. */
 export const isDoor = (kind: EntityKind) => kind === 'entry' || kind === 'exit';
 
-/** Objets sans couleur K7 (les portes). Les décors ont une couleur : elle règle leur teinte, pas leur visibilité. */
-export const isColorless = (kind: EntityKind) => isDoor(kind);
+/** Sans couleur K7 : les portes, et les décors (leur aspect suit la table de variantes du niveau). */
+export const isColorless = (kind: EntityKind) => isDoor(kind) || kind === 'set';
 
 /** Données éditables d'un objet du niveau (union des champs de PlatformDesc, OrbeDesc et DoorDesc). */
 export interface EntityData {
@@ -103,6 +103,9 @@ function rectSegments(cx: number, cy: number, w: number, h: number, z: number) {
  * son trajet (ligne, fantômes aux points d'arrêt, poignées quand elle est sélectionnée).
  */
 export default class EditorEntity {
+    /** Contours, trajets et poignées affichés (bouton « Repères » de la barre d'outils). */
+    static helpersVisible = true;
+
     kind: EntityKind;
     data: EntityData;
     sprite: Sprite;
@@ -114,7 +117,7 @@ export default class EditorEntity {
     private previewing = false;
     private dimmed = false;
 
-    constructor(kind: EntityKind, data: EntityData) {
+    constructor(kind: EntityKind, data: EntityData, variants?: SetVariants) {
         this.kind = kind;
         this.data = {
             ...data,
@@ -124,7 +127,7 @@ export default class EditorEntity {
         if (kind === 'platform') this.data.type ??= 'static';
         if (kind === 'set') this.data.zIndex ??= DEFAULT_SET_Z;
         const options = { ...this.data, color: isColorless(kind) ? ('all' as const) : data.color, alwaysVisible: true };
-        this.sprite = kind === 'set' ? new Set(options) : new Sprite(options);
+        this.sprite = kind === 'set' ? new Set(options, variants) : new Sprite(options);
         this.sprite.init();
         this.sprite.mesh.position.z = this.z;
 
@@ -170,16 +173,17 @@ export default class EditorEntity {
     setColor(color: K7Color) {
         if (isColorless(this.kind)) return;
         this.data.color = color;
-        if (this.sprite instanceof Set) this.sprite.setColor(color);
-        else this.sprite.color = color;
+        this.sprite.color = color;
         this.refresh();
     }
 
-    /** Aperçu d'un calque : un décor est teinté si le calque est le sien (les autres objets sont atténués à part). */
-    previewLayer(layer: K7Color) {
-        if (!(this.sprite instanceof Set)) return;
-        const index = layer === 'all' ? -1 : K7.indexOf(layer);
-        this.sprite.toggleVisibility(index >= 0 ? index : null, null);
+    /** Aperçu d'un calque : un décor affiche la variante de ce calque (les autres objets sont atténués à part). */
+    previewLayer(layer: K7Color, animate = true) {
+        if (this.sprite instanceof Set) this.sprite.previewLayer(layer, animate);
+    }
+
+    setVariants(variants: SetVariants | undefined, layer: K7Color) {
+        if (this.sprite instanceof Set) this.sprite.setVariants(variants, layer);
     }
 
     setZIndex(zIndex: number) {
@@ -257,13 +261,14 @@ export default class EditorEntity {
         return -1;
     }
 
-    private refresh() {
+    refresh() {
         this.updateOutline();
         this.updatePath();
     }
 
     private updateOutline() {
         const t = this.sprite.getTransform();
+        this.outline.visible = EditorEntity.helpersVisible;
         this.outline.position.set(t.x, t.y, this.z + 0.005);
         // légèrement plus grand que le sprite, sinon le trait est masqué par ses bords
         const pad = this.selected ? 0.06 : 0.03;
@@ -279,7 +284,7 @@ export default class EditorEntity {
     /** Ligne du trajet + fantômes de la plateforme à chaque point + poignées si sélectionnée. */
     private updatePath() {
         this.disposePath();
-        if (!this.isMoving) return;
+        if (!this.isMoving || !EditorEntity.helpersVisible) return;
 
         const movement = this.data.movement!;
         const points = routePoints(this.data.position, movement);
@@ -333,7 +338,7 @@ export default class EditorEntity {
     toDesc(): PlatformDesc | OrbeDesc | DoorDesc | SpriteDesc {
         const { id, spriteName, atlasName, position, scale, color } = this.data;
         const base = { id, spriteName, atlasName, position: { ...position }, scale: scale ?? DEFAULT_SCALE };
-        if (this.kind === 'set') return { ...base, color: color ?? 'all', zIndex: this.data.zIndex ?? DEFAULT_SET_Z };
+        if (this.kind === 'set') return { ...base, zIndex: this.data.zIndex ?? DEFAULT_SET_Z };
         if (isColorless(this.kind)) return base;
         if (this.kind === 'orbe') return { ...base, color };
         const platform: PlatformDesc = { ...base, color, type: this.data.type ?? 'static' };

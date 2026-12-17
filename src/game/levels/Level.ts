@@ -61,7 +61,7 @@ export default class Level {
 
     createSets() {
         this.sets = (this.desc.sets ?? []).map((s) => {
-            const ns = new Set(s);
+            const ns = new Set(s, this.desc.setVariants);
             ns.init();
             ns.mesh.position.z = s.zIndex ?? DEFAULT_SET_Z;
             return ns;

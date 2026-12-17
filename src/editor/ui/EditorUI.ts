@@ -4,7 +4,16 @@ import type { LevelListItem } from '../EditorApi';
 import AtlasPicker from './AtlasPicker';
 import { button, el } from './dom';
 import { GRID_STEP } from '../EditorViewport';
-import { SET_Z_MAX, SET_Z_MIN, type PlatformMovement, type PlatformType } from '../../game/levels/types';
+import { atlases } from '../../game/atlas/atlases';
+import {
+    SET_VARIANT_SLOTS,
+    SET_Z_MAX,
+    SET_Z_MIN,
+    type PlatformMovement,
+    type PlatformType,
+    type SetVariantSlot,
+    type SetVariants,
+} from '../../game/levels/types';
 
 /** Modification d'un objet depuis l'inspecteur ou le clavier. */
 export interface EntityChange {
@@ -32,6 +41,9 @@ export interface EditorActions {
     addSet(): void;
     selectSet(id: string): void;
     toggleSetsLock(): void;
+    toggleHelpers(): void;
+    /** variant vide : retire la variante du calque (pour 'neutral' : retire toute la table). */
+    setSetVariant(slot: SetVariantSlot, variant: string): void;
     updateEntity(entity: EditorEntity, change: EntityChange): void;
     togglePreview(): void;
     setFrame(atlasName: string, spriteName: string): void;
@@ -42,6 +54,7 @@ export interface EditorActions {
 
 export const LAYER_COLORS: K7Color[] = ['all', ...K7];
 const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', red: 'Rouge', green: 'Vert', blue: 'Bleu' };
+const VARIANT_LABELS: Record<SetVariantSlot, string> = { neutral: 'Neutre', red: 'Rouge', green: 'Vert', blue: 'Bleu' };
 
 export default class EditorUI {
     root: HTMLElement;
@@ -55,8 +68,10 @@ export default class EditorUI {
     private redoBtn: HTMLButtonElement;
     private layerButtons = new Map<K7Color, HTMLButtonElement>();
     private previewBtn: HTMLButtonElement;
+    private helpersBtn: HTMLButtonElement;
     private setList = el('ul', { className: 'set-list' });
     private lockBtn!: HTMLButtonElement;
+    private setVariantFields = el('div', { className: 'set-variants' });
 
     constructor(private actions: EditorActions) {
         this.atlasPicker = new AtlasPicker((atlasName, spriteName) => actions.setFrame(atlasName, spriteName));
@@ -66,6 +81,10 @@ export default class EditorUI {
             title: 'Aperçu du mouvement des plateformes mobiles (P)',
         });
 
+        this.helpersBtn = button('', actions.toggleHelpers, {
+            title: 'Affiche / masque la grille, les contours et les trajets (H)',
+        });
+
         const topbar = el(
             'header',
             { className: 'editor-topbar' },
@@ -73,6 +92,7 @@ export default class EditorUI {
             this.title,
             this.status,
             el('div', { className: 'spacer' }),
+            this.helpersBtn,
             this.previewBtn,
             this.undoBtn,
             this.redoBtn,
@@ -135,6 +155,8 @@ export default class EditorUI {
                     })),
                 ),
                 this.setList,
+                el('h4', {}, 'Variantes par calque'),
+                this.setVariantFields,
             ),
             el(
                 'section',
@@ -156,6 +178,7 @@ export default class EditorUI {
                     el('li', {}, 'Suppr : supprimer · Ctrl+D : dupliquer'),
                     el('li', {}, 'Ctrl+Z / Ctrl+Maj+Z · Ctrl+S · Échap'),
                     el('li', {}, 'P : animer les plateformes mobiles'),
+                    el('li', {}, 'H : afficher / masquer les repères'),
                 ),
             ),
         );
@@ -193,6 +216,11 @@ export default class EditorUI {
         this.previewBtn.classList.toggle('active', on);
     }
 
+    setHelpersVisible(visible: boolean) {
+        this.helpersBtn.textContent = visible ? '▦ Repères' : '▢ Repères masqués';
+        this.helpersBtn.classList.toggle('active', !visible);
+    }
+
     setSetsLocked(locked: boolean) {
         this.lockBtn.textContent = locked ? '🔒 Verrouillés' : '🔓 Libres';
         this.lockBtn.classList.toggle('active', locked);
@@ -212,6 +240,30 @@ export default class EditorUI {
             }),
         );
         if (!sets.length) this.setList.append(el('li', { className: 'hint' }, 'Aucun décor.'));
+    }
+
+    /** Table des variantes du niveau : une liste par calque, parmi les variantes déclarées dans les atlas. */
+    renderSetVariants(variants: SetVariants | undefined, names: string[]) {
+        if (!names.length) {
+            this.setVariantFields.replaceChildren(el('p', { className: 'hint' }, 'Aucun atlas n’a de variantes.'));
+            return;
+        }
+        const fields = SET_VARIANT_SLOTS.map((slot) => {
+            const value = variants?.[slot] ?? '';
+            const empty = slot === 'neutral' ? 'Aucune (texture fixe)' : 'Comme neutre';
+            const select = el(
+                'select',
+                { disabled: slot !== 'neutral' && !variants },
+                el('option', { value: '', selected: value === '' }, empty),
+                ...names.map((n) => el('option', { value: n, selected: n === value }, n)),
+            );
+            select.addEventListener('change', () => this.actions.setSetVariant(slot, select.value));
+            return el('label', { className: 'field' }, el('span', {}, VARIANT_LABELS[slot]), select);
+        });
+        this.setVariantFields.replaceChildren(
+            ...fields,
+            el('p', { className: 'hint' }, 'Valable pour tous les décors du niveau dont l’atlas a la variante.'),
+        );
     }
 
     setLayerPreview(color: K7Color) {
@@ -293,6 +345,12 @@ export default class EditorUI {
                     return el('label', { className: 'field' }, el('span', {}, 'Couleur K7'), select);
                 })(),
             el('p', { className: 'frame' }, `${data.atlasName} / ${data.spriteName}`),
+            kind === 'set' &&
+                (() => {
+                    const variants = Object.keys(atlases.find((a) => a.name === data.atlasName)?.variants ?? {});
+                    const text = variants.length ? `Variantes : ${variants.join(', ')}` : 'Pas de variantes : texture fixe.';
+                    return el('p', { className: 'hint' }, text);
+                })(),
             kind === 'set' &&
                 number(
                     'Profondeur (z-index)',

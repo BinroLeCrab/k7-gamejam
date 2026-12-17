@@ -41,6 +41,10 @@ export default class EditorViewport {
         });
     }
 
+    setGridVisible(visible: boolean) {
+        this.grids.forEach((grid) => (grid.visible = visible));
+    }
+
     /** Position monde sous un point écran (coordonnées client). */
     screenToWorld(clientX: number, clientY: number): Vec2 {
         const rect = this.canvas.getBoundingClientRect();

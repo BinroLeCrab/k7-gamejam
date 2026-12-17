@@ -6,9 +6,10 @@ import {
 	WebGPURenderer,
 } from "three/webgpu";
 import type { Pane } from "tweakpane";
-import { pass, uniform } from "three/tsl";
+import { float, mrt, output, pass, uniform } from "three/tsl";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
-import { film } from 'three/examples/jsm/tsl/display/FilmNode.js'
+import * as THREE from 'three/webgpu';
+import { film } from 'three/examples/jsm/tsl/display/FilmNode.js';
 
 
 export default class PostProcessing {
@@ -18,22 +19,29 @@ export default class PostProcessing {
 	declare bloomSettings: { strength: number; radius: number; threshold: number };
 	declare bloomPass: ReturnType<typeof bloom>;
 	declare filmSettings: { noiseIntensity: number; scanlineIntensity: number; scanlineCount: number };
-	declare filmPass: ReturnType<typeof film>;
+  declare filmPass: ReturnType<typeof film>;
+  declare mrtNode: THREE.MRTNode;
 
 
-	constructor(renderer: WebGPURenderer, scene: Scene, camera: Camera, debuggerPane: Pane) {
-		this.pipeline = new RenderPipeline(renderer);
-		this.scenePass = pass(scene, camera);
-		this.sceneOutput = this.scenePass.getTextureNode("output");
+  constructor(renderer: WebGPURenderer,
+    scene: Scene,
+    camera: Camera,
+    debuggerPane: Pane) {
+      this.pipeline = new RenderPipeline(renderer);
 
-		this.createBloomPass();
-		this.createFilmPass();
-		this.createDebugFolder(debuggerPane);
+  		this.scenePass = pass(scene, camera);
+    this.createMrt();
+    this.addMrtOutputNode('bloomIntensity', float(0));
+    this.sceneOutput = this.scenePass.getTextureNode("output");
 
-		// Add another effect by creating a dedicated method:
-		// this.createCustomPass();
+  		this.createBloomPass();
+  		this.createFilmPass();
+  		this.createDebugFolder(debuggerPane);
 
-		this.buildPipeline();
+  		// Add another effect by creating a dedicated method:
+  		// this.createCustomPass();
+
+  		this.buildPipeline();
 	}
 
 	createBloomPass(): void {
@@ -41,10 +49,11 @@ export default class PostProcessing {
 			strength: 0.33,
 			radius: 0,
 			threshold: 0.6,
-		};
+    };
+		const bloomIntensity = this.scenePass.getTextureNode('bloomIntensity').r
 
 		this.bloomPass = bloom(
-			this.sceneOutput,
+			this.sceneOutput.mul(bloomIntensity),
 			this.bloomSettings.strength,
 			this.bloomSettings.radius,
 			this.bloomSettings.threshold
@@ -64,7 +73,27 @@ export default class PostProcessing {
 			this.sceneOutput,
 			filmIntensity,
 		);
-	}
+  }
+
+  addMrtOutputNode(name: string, node: THREE.Node) {
+    if (!this.mrtNode) {
+      throw new Error("mrt node has not been created ! Create render pipeline first before adding a MrtOutputNode.")
+    }
+    this.mrtNode.outputNodes = { ...this.mrtNode.outputNodes, [name]: node }
+    this.pipeline!.needsUpdate = true;
+  }
+
+  createMrt() {
+    if (this.mrtNode) {
+      return this.mrtNode;
+    }
+    const mrtNode = mrt({
+      output
+    })
+    this.scenePass.setMRT(mrtNode)
+    this.mrtNode = mrtNode;
+    return this.mrtNode;
+  }
 
 	createDebugFolder(debuggerPane: Pane): void {
 		const folder = debuggerPane.addFolder({ title: "Bloom" });

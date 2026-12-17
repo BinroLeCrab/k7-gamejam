@@ -29,4 +29,9 @@ export interface AtlasResource {
     name: string;
     resourcePath: string;
     atlasData: AtlasData;
+    /**
+     * Variantes de couleur de l'atlas : nom → image. Toutes les images ont exactement la même disposition
+     * (même export, seule l'image change) : les frames de atlasData valent pour chacune.
+     */
+    variants?: Record<string, string>;
 }

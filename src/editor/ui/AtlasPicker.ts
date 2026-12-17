@@ -11,6 +11,7 @@ export default class AtlasPicker {
     root: HTMLElement;
     private select: HTMLSelectElement;
     private grid: HTMLElement;
+    private variantsHint = el('p', { className: 'hint' });
     private images = new Map<string, HTMLImageElement>();
     private current: { atlasName: string; spriteName: string } | null = null;
     private enabled = false;
@@ -24,6 +25,7 @@ export default class AtlasPicker {
             { className: 'panel-section' },
             el('h3', {}, 'Visuel (atlas)'),
             el('label', { className: 'field' }, el('span', {}, 'Atlas'), this.select),
+            this.variantsHint,
             this.grid,
         );
     }
@@ -61,6 +63,11 @@ export default class AtlasPicker {
         const atlas = atlases.find((a) => a.name === this.select.value);
         const img = atlas && this.images.get(atlas.name);
         this.grid.replaceChildren();
+        const variants = Object.keys(atlas?.variants ?? {});
+        this.variantsHint.textContent = variants.length
+            ? `Variantes : ${variants.join(', ')}. Une frame choisie vaut pour toutes.`
+            : '';
+        this.variantsHint.hidden = !variants.length;
         this.grid.classList.toggle('disabled', !this.enabled);
         if (!atlas || !img?.complete) return;
 

@@ -1,7 +1,7 @@
 import Game from '../game/Game';
 import { atlases } from '../game/atlas/atlases';
 import type { K7Color } from '../constant/K7';
-import { DEFAULT_SET_Z, LevelDesc, Vec2 } from '../game/levels/types';
+import { DEFAULT_SET_Z, LevelDesc, SetVariantSlot, Vec2 } from '../game/levels/types';
 import EditorLevel from './EditorLevel';
 import EditorEntity, { isColorless, isDoor } from './EditorEntity';
 import EditorViewport, { GRID_STEP, snap } from './EditorViewport';
@@ -26,6 +26,7 @@ export default class LevelEditor implements EditorActions {
     layerPreview: K7Color = 'all';
     /** Décors non attrapables à la souris (sauf le décor sélectionné) : pratique avec un grand fond. */
     setsLocked = localStorage.getItem('k7-editor-sets-locked') === 'true';
+    helpersVisible = localStorage.getItem('k7-editor-helpers-hidden') !== 'true';
 
     /** Historique : instantanés JSON de la description. */
     private history: string[] = [];
@@ -51,6 +52,7 @@ export default class LevelEditor implements EditorActions {
         this.ui = new EditorUI(this);
         this.ui.setLayerPreview(this.layerPreview);
         this.ui.setSetsLocked(this.setsLocked);
+        this.applyHelpers();
         await this.ui.atlasPicker.load();
         this.setupEvents();
 
@@ -123,6 +125,7 @@ export default class LevelEditor implements EditorActions {
         this.selected = null;
         this.level = new EditorLevel(desc);
         this.applyLayerPreview();
+        this.renderSetVariants();
         this.select(this.level.find(selectedId) ?? null);
         this.updateTitle();
     }
@@ -296,7 +299,7 @@ export default class LevelEditor implements EditorActions {
             spriteName: last?.data.spriteName ?? atlas.atlasData.frames[0].filename,
             position: this.viewport.getCenter(),
             scale: last?.data.scale ?? 1,
-            color: last?.data.color ?? 'all',
+            color: 'all',
             zIndex: last?.data.zIndex ?? DEFAULT_SET_Z,
         });
         this.applyLayerPreview();
@@ -317,6 +320,37 @@ export default class LevelEditor implements EditorActions {
         localStorage.setItem('k7-editor-sets-locked', String(this.setsLocked));
         this.ui.setSetsLocked(this.setsLocked);
     };
+
+    setSetVariant = (slot: SetVariantSlot, variant: string) => {
+        if (!this.level) return;
+        let variants = this.level.setVariants ? { ...this.level.setVariants } : undefined;
+        if (slot === 'neutral') variants = variant ? { ...variants, neutral: variant } : undefined;
+        else if (variants) {
+            if (variant) variants[slot] = variant;
+            else delete variants[slot];
+        }
+        this.level.updateSetVariants(variants, this.layerPreview);
+        this.renderSetVariants();
+        this.commit();
+    };
+
+    private renderSetVariants() {
+        this.ui.renderSetVariants(this.level?.setVariants, this.game.atlasManager.variantNames);
+    }
+
+    toggleHelpers = () => {
+        this.helpersVisible = !this.helpersVisible;
+        localStorage.setItem('k7-editor-helpers-hidden', String(!this.helpersVisible));
+        this.applyHelpers();
+    };
+
+    /** Grille, contours et trajets : masqués pour voir le niveau tel qu'en jeu. */
+    private applyHelpers() {
+        EditorEntity.helpersVisible = this.helpersVisible;
+        this.viewport.setGridVisible(this.helpersVisible);
+        this.level?.entities.forEach((e) => e.refresh());
+        this.ui.setHelpersVisible(this.helpersVisible);
+    }
 
     selectDoor = (kind: 'entry' | 'exit') => {
         const door = this.level?.ofKind(kind)[0];
@@ -382,13 +416,16 @@ export default class LevelEditor implements EditorActions {
     setLayerPreview = (color: K7Color) => {
         this.layerPreview = color;
         this.ui.setLayerPreview(color);
-        this.applyLayerPreview();
+        this.applyLayerPreview(true);
     };
 
-    /** Avec un calque choisi, atténue les objets colorés d'une autre couleur et teinte les décors de ce calque. */
-    private applyLayerPreview() {
+    /**
+     * Avec un calque choisi, atténue les objets colorés d'une autre couleur et affiche la variante de ce calque sur les décors.
+     * `animate` : joue la transition des décors comme en jeu (changement de calque uniquement).
+     */
+    private applyLayerPreview(animate = false) {
         this.level?.entities.forEach((e) => {
-            if (e.kind === 'set') return e.previewLayer(this.layerPreview);
+            if (e.kind === 'set') return e.previewLayer(this.layerPreview, animate);
             const color = isColorless(e.kind) ? 'all' : e.data.color;
             e.setDimmed(this.layerPreview !== 'all' && color !== 'all' && color !== this.layerPreview);
         });
@@ -490,6 +527,8 @@ export default class LevelEditor implements EditorActions {
         } else if (key === 'delete' || key === 'backspace') {
             e.preventDefault();
             this.remove();
+        } else if (key === 'h' && !mod) {
+            this.toggleHelpers();
         } else if (key === 'p' && !mod) {
             this.togglePreview();
         } else if (key === 'escape') {

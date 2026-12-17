@@ -24,7 +24,8 @@ export interface SpriteDesc {
      * Doit rester sous la caméra (z = 5).
      */
     zIndex?: number;
-    color?: K7Color
+  color?: K7Color
+  bloomIntensity?: number
 }
 
 export type PlatformType = 'static' | 'moving';
@@ -70,6 +71,21 @@ export interface DoorDesc extends SpriteDesc {}
 export interface OrbeDesc extends SpriteDesc {
 }
 
+/**
+ * Variante d'atlas affichée par les décors selon le calque K7 actif (noms définis dans AtlasResource.variants).
+ * Un décor dont l'atlas n'a pas la variante garde sa texture de base.
+ */
+export interface SetVariants {
+    /** Sans calque actif, ou pour un calque sans variante propre. */
+    neutral: string;
+    red?: string;
+    green?: string;
+    blue?: string;
+}
+
+export type SetVariantSlot = keyof SetVariants;
+export const SET_VARIANT_SLOTS: SetVariantSlot[] = ['neutral', 'red', 'green', 'blue'];
+
 export interface LevelDesc {
     /** Nom du niveau, identique au nom de son dossier dans src/game/levels/. */
     name: string;
@@ -79,6 +95,8 @@ export interface LevelDesc {
     orbes: OrbeDesc[];
     /** Décors : sprites sans collision, placés en profondeur via zIndex. */
     sets?: SpriteDesc[];
+    /** Variantes des décors par calque. Sans table, les décors gardent la texture de base de leur atlas. */
+    setVariants?: SetVariants;
 }
 
 /** Profondeur par défaut d'un décor : derrière les plateformes. */
