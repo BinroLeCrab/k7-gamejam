@@ -7,6 +7,7 @@ import Orbe from './Orbe';
 import MovingPlatform from './MovingPlatform';
 import Sprite from './Sprite';
 import { EventEmitter } from '../../utils/EventEmitter';
+import AudioManager from '../AudioManager';
 
 /** Tolérance de contact, en unités monde. */
 const COLLISION_EPSILON = 1e-4;
@@ -19,10 +20,10 @@ function previousSolidPosition(solid: Sprite | MovingPlatform) {
 }
 
 export default class Character extends EventEmitter {
-    maxSpeed = 5;
+    maxSpeed = 4;
     damping = 10;
-    gravity = 10;
-    jumpSpeed = 5;
+    gravity = 14;
+    jumpSpeed = 7;
 
     /**
      * Inputs
@@ -126,7 +127,11 @@ export default class Character extends EventEmitter {
 
         // --- Axe Y ---
         // Le saut est testé AVANT de réinitialiser grounded
-        if (this.jumpPressed && this.grounded) this.velocityY = this.jumpSpeed;
+        if (this.jumpPressed && this.grounded) {
+            this.velocityY = this.jumpSpeed;
+            AudioManager.instance?.playSound('jump');
+            AudioManager.instance?.playSound('ground-jump');
+        }
 
         this.velocityY -= this.gravity * dt;
         const platformVelocityY = supportPlatform?.velocityY ?? 0;

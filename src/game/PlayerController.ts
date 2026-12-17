@@ -3,6 +3,7 @@ import Game from './Game';
 import inputManager from "./InputManager";
 import Inventory from "./Inventory";
 import Level from './levels/Level';
+import AudioManager from './AudioManager';
 
 export default class PlayerController {
     characters: Character[] = [];
