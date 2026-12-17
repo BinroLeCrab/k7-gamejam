@@ -129,7 +129,7 @@ const level: LevelDesc = {
             atlasName: 'platforms',
             position: { x: 0, y: 9 },
             scale: 4,
-            color: 'green',
+            color: 'yellow',
         },
         {
             id: 'platform-wj9005',
@@ -157,7 +157,7 @@ const level: LevelDesc = {
             atlasName: 'platforms',
             position: { x: -3.25, y: 8.25 },
             scale: 4,
-            color: 'red',
+            color: 'violet',
             movement: {
                 path: [
                     { x: 0, y: 2.5 },
@@ -187,7 +187,7 @@ const level: LevelDesc = {
             atlasName: 'orbes',
             position: { x: 0.75, y: 9.5 },
             scale: 1,
-            color: 'green',
+            color: 'yellow',
         },
         {
             id: 'orbe-fmrtfi',
@@ -195,7 +195,7 @@ const level: LevelDesc = {
             atlasName: 'orbes',
             position: { x: 4.5, y: 5.25 },
             scale: 1,
-            color: 'green',
+            color: 'yellow',
         },
         {
             id: 'orbe-3508oh',

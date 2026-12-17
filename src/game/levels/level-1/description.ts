@@ -25,7 +25,7 @@ const level: LevelDesc = {
             atlasName: 'platforms',
             position: { x: 0, y: -0.75 },
             scale: 3,
-            color: 'red',
+            color: 'violet',
         },
     ],
     orbes: [

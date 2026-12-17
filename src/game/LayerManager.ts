@@ -17,6 +17,7 @@ export default class LayerManager extends EventEmitter {
         this.currentLayer = null;
         this.savedLayer = null;
         this.setupEventListeners();
+        this.updateUI();
     }
 
     gameIsPlaying(): boolean {
@@ -24,10 +25,25 @@ export default class LayerManager extends EventEmitter {
     }
 
     updateUI() {
+        const colorWrapper = document.querySelector(".colors__wrapper");
+        const cursorElement = document.querySelector(".colors__cursor");
+        const colorsElements = document.querySelectorAll(".colors__color");
         const currentColorElement = document.getElementById("current-color");
         const savedColorElement = document.getElementById("save-color");
 
+        if (!colorWrapper && !cursorElement && !colorsElements) {
+            return;
+        }
+
+        if (this.currentLayer === null) {
+            cursorElement?.classList.add("hide-cursor");
+        } else {
+            cursorElement?.classList.remove("hide-cursor");
+            const currentColor = K7[this.currentLayer];
+        }
+
         if (currentColorElement) {
+
             currentColorElement.style.setProperty("--color", this.currentLayer !== null ? k7ScreenColors[this.currentLayer].color : "#211818");
         }
 
@@ -35,6 +51,7 @@ export default class LayerManager extends EventEmitter {
             savedColorElement.style.setProperty("--color", this.savedLayer !== null ? k7ScreenColors[this.savedLayer].color : "#211818;");
         }
     }
+
 
     setupEventListeners() {
 

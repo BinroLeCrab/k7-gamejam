@@ -53,8 +53,8 @@ export interface EntityData {
 }
 
 const OUTLINE_COLORS: Record<string, number> = {
-    red: 0xff4d4d,
-    green: 0x4dff6a,
+    violet: 0xff4d4d,
+    yellow: 0x4dff6a,
     blue: 0x4d8bff,
     all: 0x888888,
     entry: 0x00e5ff,

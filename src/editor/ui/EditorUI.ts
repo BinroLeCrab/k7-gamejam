@@ -53,7 +53,7 @@ export interface EditorActions {
 }
 
 export const LAYER_COLORS: K7Color[] = ['all', ...K7];
-const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', red: 'Rouge', green: 'Vert', blue: 'Bleu' };
+const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', violet: 'Violet', yellow: 'Jaune', blue: 'Bleu' };
 const VARIANT_LABELS: Record<SetVariantSlot, string> = { neutral: 'Neutre', red: 'Rouge', green: 'Vert', blue: 'Bleu' };
 
 export default class EditorUI {
@@ -333,42 +333,42 @@ export default class EditorUI {
             ),
             number('Échelle', data.scale, 0.05, (scale) => this.actions.updateEntity(entity, { scale }), 0.01),
             !isColorless(kind) &&
-                (() => {
-                    const select = el(
-                        'select',
-                        {},
-                        ...LAYER_COLORS.map((c) => el('option', { value: c, selected: c === data.color }, COLOR_LABELS[c])),
-                    );
-                    select.addEventListener('change', () =>
-                        this.actions.updateEntity(entity, { color: select.value as K7Color }),
-                    );
-                    return el('label', { className: 'field' }, el('span', {}, 'Couleur K7'), select);
-                })(),
+            (() => {
+                const select = el(
+                    'select',
+                    {},
+                    ...LAYER_COLORS.map((c) => el('option', { value: c, selected: c === data.color }, COLOR_LABELS[c])),
+                );
+                select.addEventListener('change', () =>
+                    this.actions.updateEntity(entity, { color: select.value as K7Color }),
+                );
+                return el('label', { className: 'field' }, el('span', {}, 'Couleur K7'), select);
+            })(),
             el('p', { className: 'frame' }, `${data.atlasName} / ${data.spriteName}`),
             kind === 'set' &&
-                (() => {
-                    const variants = Object.keys(atlases.find((a) => a.name === data.atlasName)?.variants ?? {});
-                    const text = variants.length ? `Variantes : ${variants.join(', ')}` : 'Pas de variantes : texture fixe.';
-                    return el('p', { className: 'hint' }, text);
-                })(),
+            (() => {
+                const variants = Object.keys(atlases.find((a) => a.name === data.atlasName)?.variants ?? {});
+                const text = variants.length ? `Variantes : ${variants.join(', ')}` : 'Pas de variantes : texture fixe.';
+                return el('p', { className: 'hint' }, text);
+            })(),
             kind === 'set' &&
-                number(
-                    'Profondeur (z-index)',
-                    entity.z,
-                    0.1,
-                    (zIndex) => this.actions.updateEntity(entity, { zIndex }),
-                    SET_Z_MIN,
-                ),
+            number(
+                'Profondeur (z-index)',
+                entity.z,
+                0.1,
+                (zIndex) => this.actions.updateEntity(entity, { zIndex }),
+                SET_Z_MIN,
+            ),
             kind === 'set' &&
-                el('p', { className: 'hint' }, `Négatif : derrière les plateformes. Positif : devant (max ${SET_Z_MAX}).`),
+            el('p', { className: 'hint' }, `Négatif : derrière les plateformes. Positif : devant (max ${SET_Z_MAX}).`),
             kind === 'platform' && this.renderPlatformFields(entity, number),
             (kind === 'platform' || kind === 'orbe' || kind === 'set') &&
-                el(
-                    'div',
-                    { className: 'button-row' },
-                    button('Dupliquer', this.actions.duplicate),
-                    button('Supprimer', this.actions.remove, { className: 'danger' }),
-                ),
+            el(
+                'div',
+                { className: 'button-row' },
+                button('Dupliquer', this.actions.duplicate),
+                button('Supprimer', this.actions.remove, { className: 'danger' }),
+            ),
         ];
         this.inspector.replaceChildren(...fields.filter((f): f is HTMLElement => !!f));
     }
