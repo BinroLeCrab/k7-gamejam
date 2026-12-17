@@ -2,7 +2,7 @@
 
 :root {
     --yellow: #f1eb3f;
-    --violet: #8756f3;
+    --purple: #8756f3;
     --blue: #4083ff;
 }
 
@@ -103,8 +103,8 @@ body > canvas {
                 --color: var(--blue);
             }
 
-            &[data-color='violet'] {
-                --color: var(--violet);
+            &[data-color='purple'] {
+                --color: var(--purple);
             }
         }
         &::before {
@@ -119,7 +119,7 @@ body > canvas {
                 var(--yellow) 33.33%,
                 var(--blue) 33.33%,
                 var(--blue) 66.66%,
-                var(--violet) 33.33%
+                var(--purple) 33.33%
             );
             transition: opacity 0.2s ease-in-out;
             z-index: 1;

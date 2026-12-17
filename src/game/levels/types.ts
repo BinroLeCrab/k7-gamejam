@@ -24,8 +24,8 @@ export interface SpriteDesc {
      * Doit rester sous la caméra (z = 5).
      */
     zIndex?: number;
-  color?: K7Color
-  bloomIntensity?: number
+    color?: K7Color
+    bloomIntensity?: number
 }
 
 export type PlatformType = 'static' | 'moving';
@@ -66,7 +66,7 @@ export interface PlatformDesc extends SpriteDesc {
 }
 
 /** Porte d'entrée ou de sortie : toujours visible, pas de couleur. */
-export interface DoorDesc extends SpriteDesc {}
+export interface DoorDesc extends SpriteDesc { }
 
 export interface OrbeDesc extends SpriteDesc {
 }
@@ -78,13 +78,13 @@ export interface OrbeDesc extends SpriteDesc {
 export interface SetVariants {
     /** Sans calque actif, ou pour un calque sans variante propre. */
     neutral: string;
-    red?: string;
-    green?: string;
+    purple?: string;
+    yellow?: string;
     blue?: string;
 }
 
 export type SetVariantSlot = keyof SetVariants;
-export const SET_VARIANT_SLOTS: SetVariantSlot[] = ['neutral', 'red', 'green', 'blue'];
+export const SET_VARIANT_SLOTS: SetVariantSlot[] = ['neutral', 'purple', 'yellow', 'blue'];
 
 export interface LevelDesc {
     /** Nom du niveau, identique au nom de son dossier dans src/game/levels/. */

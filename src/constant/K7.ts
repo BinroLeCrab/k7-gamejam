@@ -1,20 +1,20 @@
 /** IDS */
 export const K7 = [
-    "violet", //previous red
+    "purple", //previous red
     "yellow", //previous green
     "blue",
 ] as const;
 
 //ne pas toucher
 export const K7Hues = {
-    violet: 0 || 360,
+    purple: 0 || 360,
     yellow: 120,
     blue: 240,
 }
 /** IDS */
 //ne pas toucher
 export const k7ScreenColors: { type: K7ColorStrict; color: string }[] = [
-    { type: 'violet', color: '#FF3E3E' },
+    { type: 'purple', color: '#FF3E3E' },
     { type: 'yellow', color: '#8EFF77' },
     { type: 'blue', color: '#5BDBFF' },
 ];

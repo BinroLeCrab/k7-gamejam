@@ -53,8 +53,8 @@ export interface EditorActions {
 }
 
 export const LAYER_COLORS: K7Color[] = ['all', ...K7];
-const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', violet: 'Violet', yellow: 'Jaune', blue: 'Bleu' };
-const VARIANT_LABELS: Record<SetVariantSlot, string> = { neutral: 'Neutre', red: 'Rouge', green: 'Vert', blue: 'Bleu' };
+const COLOR_LABELS: Record<K7Color, string> = { all: 'Toutes', purple: 'Violet', yellow: 'Jaune', blue: 'Bleu' };
+const VARIANT_LABELS: Record<SetVariantSlot, string> = { neutral: 'Neutre', purple: 'Violet', yellow: 'Jaune', blue: 'Bleu' };
 
 export default class EditorUI {
     root: HTMLElement;
