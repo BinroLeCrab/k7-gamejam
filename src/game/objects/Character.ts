@@ -20,10 +20,10 @@ function previousSolidPosition(solid: Sprite | MovingPlatform) {
 }
 
 export default class Character extends EventEmitter {
-    maxSpeed = 5;
+    maxSpeed = 4;
     damping = 10;
-    gravity = 10;
-    jumpSpeed = 5;
+    gravity = 14;
+    jumpSpeed = 7;
 
     /**
      * Inputs
