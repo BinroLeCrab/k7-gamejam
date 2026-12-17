@@ -33,9 +33,10 @@ export default class Character extends EventEmitter {
     grounded = false;
     private groundPlatform: MovingPlatform | null = null;
 
-    width = 0.5;
-    height = 0.5;
+    declare width: number;
+    declare height: number;
     declare mesh: THREE.Mesh;
+    declare sprite: Sprite;
 
     constructor() {
         super();
@@ -50,18 +51,31 @@ export default class Character extends EventEmitter {
     }
 
     initMesh() {
-        const geometry = new BoxGeometry(0.5, 0.5, 0.5);
-        const material = new MeshBasicMaterial({ color: 0xffffff });
-        this.mesh = new Mesh(geometry, material);
-        webgl.scene.add(this.mesh);
+        // const geometry = new BoxGeometry(0.5, 0.5, 0.5);
+        // const material = new MeshBasicMaterial({ color: 0xffffff });
+        // this.sprite.mesh = new Mesh(geometry, material);
+        // webgl.scene.add(this.sprite.mesh);
+        this.sprite = new Sprite({
+            id: 'baluchon',
+            spriteName: 'baluchon_face.png',
+            atlasName: 'baluchon',
+            position: { x: 0, y: 0 },
+            zIndex: 2,
+            scale: 1.5,
+        });
+        this.sprite.init();
+        this.mesh = this.sprite.mesh;
+        const bounds = this.sprite.getTransform();
+        this.width = bounds.w;
+        this.height = bounds.h;
     }
 
     update() {
         if (!Game.instance!.isPlaying) return;
         // delta en secondes, plafonné pour éviter de traverser les plateformes si un frame est long
         const dt = Math.min(Game.instance!.time.delta / 1000, 1 / 30);
-        const previousX = this.mesh.position.x;
-        const previousY = this.mesh.position.y;
+        const previousX = this.sprite.mesh.position.x;
+        const previousY = this.sprite.mesh.position.y;
 
         const level = Game.instance!.levelManager.currentLevel;
         const solids: (Sprite | MovingPlatform)[] = level ? level.getPlatforms() : [];
@@ -88,7 +102,7 @@ export default class Character extends EventEmitter {
         if (Math.abs(this.velocityX) < 0.001 && this.inputX === 0) this.velocityX = 0;
 
         const platformVelocityX = supportPlatform?.velocityX ?? 0;
-        this.mesh.position.x += (this.velocityX + platformVelocityX) * dt;
+        this.sprite.mesh.position.x += (this.velocityX + platformVelocityX) * dt;
 
         for (const solid of solids) {
             const t = solid.getTransform();
@@ -103,7 +117,7 @@ export default class Character extends EventEmitter {
             if (Math.abs(previousRelativeX) < halfW - COLLISION_EPSILON) continue;
 
             const side = previousRelativeX >= 0 ? 1 : -1;
-            this.mesh.position.x = t.x + side * halfW;
+            this.sprite.mesh.position.x = t.x + side * halfW;
             // On n'annule la vitesse que si le joueur avançait vers la plateforme
             if (Math.sign(this.velocityX) === -side) this.velocityX = 0;
         }
@@ -114,7 +128,7 @@ export default class Character extends EventEmitter {
 
         this.velocityY -= this.gravity * dt;
         const platformVelocityY = supportPlatform?.velocityY ?? 0;
-        this.mesh.position.y += (this.velocityY + platformVelocityY) * dt;
+        this.sprite.mesh.position.y += (this.velocityY + platformVelocityY) * dt;
         this.grounded = false;
         this.groundPlatform = null;
 
@@ -129,18 +143,18 @@ export default class Character extends EventEmitter {
 
             if (previousRelativeY >= halfH - COLLISION_EPSILON) {
                 // venait du dessus : atterrit
-                this.mesh.position.y = t.y + halfH;
+                this.sprite.mesh.position.y = t.y + halfH;
                 this.velocityY = 0;
                 this.grounded = true;
                 if (solid instanceof MovingPlatform) this.groundPlatform = solid;
             } else if (previousRelativeY <= -halfH + COLLISION_EPSILON) {
                 // venait du dessous : se cogne la tête
-                this.mesh.position.y = t.y - halfH;
+                this.sprite.mesh.position.y = t.y - halfH;
                 if (this.velocityY > 0) this.velocityY = 0;
             } else {
                 // déjà à la même hauteur (ex. plateforme mobile en diagonale) : on sort par le côté le plus proche
-                const side = this.mesh.position.x >= t.x ? 1 : -1;
-                this.mesh.position.x = t.x + side * halfW;
+                const side = this.sprite.mesh.position.x >= t.x ? 1 : -1;
+                this.sprite.mesh.position.x = t.x + side * halfW;
             }
         }
         this.updateExitCollision()
@@ -165,18 +179,23 @@ export default class Character extends EventEmitter {
     /** Chevauchement réel (au-delà de la tolérance) avec un solide. */
     private penetrates(t: AABB, halfW: number, halfH: number) {
         return (
-            Math.abs(this.mesh.position.x - t.x) < halfW - COLLISION_EPSILON &&
-            Math.abs(this.mesh.position.y - t.y) < halfH - COLLISION_EPSILON
+            Math.abs(this.sprite.mesh.position.x - t.x) < halfW - COLLISION_EPSILON &&
+            Math.abs(this.sprite.mesh.position.y - t.y) < halfH - COLLISION_EPSILON
         );
     }
 
     private get box(): AABB {
-        return { x: this.mesh.position.x, y: this.mesh.position.y, w: this.width, h: this.height };
+        return {
+            x: this.sprite.mesh.position.x,
+            y: this.sprite.mesh.position.y,
+            w: this.width,
+            h: this.height,
+        };
     }
 
     /** Place le personnage (ex. sur la porte d'entrée) et remet sa vitesse à zéro. */
     spawnAt(x: number, y: number) {
-        this.mesh.position.set(x, y, 0);
+        this.sprite.setPosition(x, y);
         this.velocityX = 0;
         this.velocityY = 0;
         this.grounded = false;
