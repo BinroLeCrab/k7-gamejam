@@ -4,6 +4,7 @@ import MainScene from './MainScene';
 import Game from '../game/Game';
 import type LevelEditor from '../editor/LevelEditor';
 import { StartScreen } from '../game/screen/StartScreen';
+import { EndScreen } from '../game/screen/EndScreen';
 import TransitionObject from '../game/objects/TransitionObject';
 import PostProcessing from './PostProcessing';
 import PerfOverlay from './PerfOverlay';
@@ -22,6 +23,7 @@ export default class WebGLApp {
     declare game: Game;
     declare editor: LevelEditor;
     declare startScreen: StartScreen;
+    declare endScreen: EndScreen;
     declare transitionObj: TransitionObject;
     declare postProcessing: PostProcessing;
     perfOverlay: PerfOverlay | null = null;
@@ -57,6 +59,7 @@ export default class WebGLApp {
             await this.editor.init();
         } else {
             this.startScreen = new StartScreen();
+            this.endScreen = new EndScreen();
             this.game = new Game();
             await this.game.init();
         }

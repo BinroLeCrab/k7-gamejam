@@ -63,8 +63,9 @@ export class LevelManager extends EventEmitter {
     loadNextLevel = () => {
         const i = this.currentLevel ? this.levels.indexOf(this.currentLevel) + 1 : 0;
         if (i > this.levels.length - 1) {
-            //end
-            console.log('end of game');
+            Game.instance!.pause();
+            webgl.endScreen.show();
+            webgl.transitionObj.transitionOut();
             return;
         }
         this.loadLevel(i);
