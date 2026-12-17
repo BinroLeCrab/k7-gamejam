@@ -130,6 +130,7 @@ export default class Character extends EventEmitter {
         if (this.jumpPressed && this.grounded) {
             this.velocityY = this.jumpSpeed;
             AudioManager.instance?.playSound('jump');
+            AudioManager.instance?.playSound('ground-jump');
         }
 
         this.velocityY -= this.gravity * dt;

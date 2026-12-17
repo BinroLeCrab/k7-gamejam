@@ -1,6 +1,7 @@
 import { K7, K7Color, K7ColorStrict, K7Hues, k7ScreenColors } from "../constant/K7";
 import { hueFromRgb } from "../utils/Colors";
 import { EventEmitter } from "../utils/EventEmitter";
+import AudioManager from "./AudioManager";
 import Game from "./Game";
 import inputManager from "./InputManager";
 
@@ -120,6 +121,8 @@ export default class LayerManager extends EventEmitter {
         //     console.log(K7[this.currentLayer]);
         // }
         this.trigger("layer-changed", [this.currentLayer, this.savedLayer]);
+        console.log(`Layer changed to: ${this.currentLayer !== null ? K7[this.currentLayer] : "none"}`);
+        AudioManager.instance?.playSound('color_whoosh');
         this.updateUI();
     }
 
@@ -147,6 +150,7 @@ export default class LayerManager extends EventEmitter {
             return;
         }
         this.savedLayer = this.currentLayer;
+        AudioManager.instance?.playSound('click');
         this.trigger("layer-changed", [this.currentLayer, this.savedLayer]);
         this.updateUI();
     }

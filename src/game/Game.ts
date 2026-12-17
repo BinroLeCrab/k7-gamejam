@@ -37,11 +37,22 @@ export default class Game {
         this.levelManager = new LevelManager();
         this.playerController = new PlayerController();
         this.audioManager = new AudioManager();
+        AudioManager.instance?.fadeInSound('intro', 1000);
         this.createCharacter();
         await this.levelManager.init();
     }
 
     start() {
+
+        AudioManager.instance?.fadeSoundToSound('intro', 'music', 1000);
+        this.isPlaying = true;
+    }
+
+    pause() {
+        this.isPlaying = false;
+    }
+
+    resume() {
         this.isPlaying = true;
     }
 
@@ -61,11 +72,11 @@ export default class Game {
     }
 
     exitAttemptedHandler = () => {
-        this.stop();
+        this.pause();
     }
 
     exitCanceledHandler = () => {
-        this.start();
+        this.resume();
     }
 
     exitCompletedHandler = () => {

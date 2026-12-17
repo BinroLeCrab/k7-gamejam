@@ -2,12 +2,16 @@ import Sprite from './Sprite';
 import gsap from 'gsap';
 import Game from '../Game';
 import { OrbeDesc } from '../levels/types';
+import AudioManager from '../AudioManager';
+import { randomInt } from '../../utils/Math';
 
 export default class Orbe extends Sprite {
     hasBeenCollected: boolean = false;
 
     levitationAmplitude: number = 0.003;
     levitationFrequency: number = 0.0025;
+
+    collectSound: string[] = ['orbe_1', 'orbe_2', 'orbe_3', 'orbe_4'];
 
     constructor(desc: OrbeDesc, options: { alwaysVisible?: boolean } = {}) {
 
@@ -29,6 +33,7 @@ export default class Orbe extends Sprite {
         this.mesh.visible = false;
         this.visible = false;
 
+        AudioManager.instance?.playSound(this.collectSound[randomInt(0, this.collectSound.length - 1)]);
         Game.instance?.playerController.inventory.addOrbe(this);
         this.hasBeenCollected = true;
         console.log(`Orbe ${this.id} collected!`);

@@ -7,6 +7,7 @@ import { StartScreen } from '../game/screen/StartScreen';
 import TransitionObject from '../game/objects/TransitionObject';
 import PostProcessing from './PostProcessing';
 import PerfOverlay from './PerfOverlay';
+import AudioManager from '../game/AudioManager';
 
 export type AppMode = 'game' | 'editor';
 
