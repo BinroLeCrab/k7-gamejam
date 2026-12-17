@@ -29,8 +29,6 @@ export default class LayerManager extends EventEmitter {
         const colorWrapper = document.querySelector<HTMLElement>(".colors__wrapper");
         const cursorElement = document.querySelector<HTMLElement>(".colors__cursor");
         const colorsElements = document.querySelectorAll(".colors__color");
-        const currentColorElement = document.getElementById("current-color");
-        const savedColorElement = document.getElementById("save-color");
 
         if (!colorWrapper && !cursorElement && !colorsElements) {
             return;
@@ -46,14 +44,21 @@ export default class LayerManager extends EventEmitter {
             cursorElement!.style.left = currentColorElement ? `${position}px` : "0px";
         }
 
-        if (currentColorElement) {
-
-            currentColorElement.style.setProperty("--color", this.currentLayer !== null ? k7ScreenColors[this.currentLayer].color : "#211818");
+        if (this.savedLayer === null) {
+            colorsElements.forEach((colorElement) => {
+                colorElement.classList.remove("saved");
+            });
+        } else {
+            const savedColor = K7[this.savedLayer];
+            colorsElements.forEach((colorElement) => {
+                if (colorElement.getAttribute("data-color") === savedColor) {
+                    colorElement.classList.add("saved");
+                } else {
+                    colorElement.classList.remove("saved");
+                }
+            });
         }
 
-        if (savedColorElement) {
-            savedColorElement.style.setProperty("--color", this.savedLayer !== null ? k7ScreenColors[this.savedLayer].color : "#211818;");
-        }
     }
 
 
