@@ -28,6 +28,7 @@ export default class CameraManager {
     cameraZoomIn = 1;
     /** false dans l'éditeur : la caméra ne suit pas le personnage et ignore le bouton caméra. */
     gameplayEnabled = true;
+    marginLimits = { x: 1, y: 1.5 };
 
     constructor(options: CameraManagerOptions) {
         this.renderer = options.renderer;
@@ -123,8 +124,8 @@ export default class CameraManager {
             // demi-taille de la vue en unités monde, zoom compris
             const halfW = (this.camera.right - this.camera.left) / (2 * this.camera.zoom);
             const halfH = (this.camera.top - this.camera.bottom) / (2 * this.camera.zoom);
-            x = this.clampCamera(limits.left + halfW, limits.right - halfW, x);
-            y = this.clampCamera(limits.bottom + halfH, limits.top - halfH, y);
+            x = this.clampCamera(limits.left + this.marginLimits.x + halfW, limits.right - this.marginLimits.x - halfW, x);
+            y = this.clampCamera(limits.bottom + this.marginLimits.y + halfH, limits.top - this.marginLimits.y - halfH, y);
         }
 
         this.camera.position.set(x, y, 5);
