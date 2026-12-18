@@ -136,7 +136,15 @@ export default class WebGLApp {
      */
     createDebugger() {
         const pane = new Pane({ title: 'WebGL App', expanded: false });
-
+        // Panneau de réglages réservé au travail en local ; ?debug l'affiche ailleurs (?debug=0 le masque partout)
+        pane.hidden = !WebGLApp.isDebugVisible();
         return pane;
+    }
+
+    private static isDebugVisible() {
+        const param = new URLSearchParams(window.location.search).get('debug');
+        if (param !== null) return param !== '0' && param !== 'false';
+        const host = window.location.hostname;
+        return host === 'localhost' || host === '[::1]' || host.startsWith('127.') || host.endsWith('.localhost');
     }
 }
