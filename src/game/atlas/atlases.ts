@@ -15,6 +15,7 @@ import { blueCrystals } from './imports/blue-crystals';
 import { AtlasResource } from './types';
 import { newPlatformsAtlas } from './imports/newPlatformsAtlas';
 import { groundAtlas } from './imports/groundAtlas';
+import { tutoAtlas } from './imports/tutoAtlas';
 
 const textures = (file: string) => `${import.meta.env.BASE_URL}textures/atlases/${file}`;
 
@@ -80,5 +81,9 @@ export const atlases: AtlasResource[] = [
         name: 'ground',
         resourcePath: `${import.meta.env.BASE_URL}textures/atlases/ground.png`,
         atlasData: groundAtlas,
+    }, {
+        name: 'tuto',
+        resourcePath: `${import.meta.env.BASE_URL}textures/atlases/tuto.png`,
+        atlasData: tutoAtlas,
     },
 ];

@@ -1,8 +1,8 @@
 // Fichier généré par l'éditeur de niveaux (/editor).
 // L'ordre du tableau est l'ordre de jeu.
 import { LevelDesc } from './types';
-import level0Desc from './level-0/description';
+import tuto1Desc from './tuto-1/description';
+import tuto2Desc from './tuto-2/description';
 import level1Desc from './level-1/description';
-import level2Desc from './level-2/description';
 
-export const levels: LevelDesc[] = [level0Desc, level1Desc, level2Desc];
+export const levels: LevelDesc[] = [tuto1Desc, tuto2Desc, level1Desc];
