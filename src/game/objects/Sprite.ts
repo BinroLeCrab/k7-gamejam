@@ -65,14 +65,10 @@ export default class Sprite {
     constructor(options: SpriteOptions) {
         this.id = options.id;
         this.atlasName = options.atlasName;
+        this.spriteName = options.spriteName;
 
-        if (this.atlasName === 'tuto') {
-            // retire le suffixe "_axis"
-            if (!Game.instance?.isAxisMachine()) {
-                this.spriteName = options.spriteName.replace('_axis', '_desktop');
-            }
-        } else {
-            this.spriteName = options.spriteName;
+        if (this.atlasName === 'tuto' && !Game.instance?.isAxisMachine()) {
+            this.spriteName = this.spriteName.replace('_axis', '_desktop');
         }
 
         this.color = options.color ?? 'all';
