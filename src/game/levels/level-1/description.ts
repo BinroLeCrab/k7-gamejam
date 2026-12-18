@@ -243,13 +243,13 @@ const level: LevelDesc = {
             type: 'moving',
             spriteName: 'Plateforme_violet_2.png',
             atlasName: 'newPlatforms',
-            position: { x: -10.25, y: 1 },
+            position: { x: -10.25, y: 0 },
             scale: 3,
             color: 'purple',
             hitbox: { x: 0, y: 0.192, w: 0.999, h: 0.616 },
             movement: {
                 path: [
-                    { x: 0, y: 1.5 },
+                    { x: 0, y: 2.25 },
                 ],
                 speed: 0.7,
                 delay: 0,
