@@ -14,6 +14,7 @@ export class StartScreen {
 
         this.show();
         this.addEventListeners();
+        this.changeKey();
     }
 
     addEventListeners() {
@@ -35,6 +36,10 @@ export class StartScreen {
         this.hide();
         Game.instance?.start();
         webgl.transitionObj.transitionOut();
+    }
+
+    changeKey() {
+        this.startScreenElement.querySelector(".key")!.textContent = !Game.instance?.isAxisMachine() ? "Space" : "A";
     }
 
     show() {
