@@ -120,15 +120,15 @@ const level: LevelDesc = {
         },
         {
             id: 'set-3r4als',
-            spriteName: 'tuto_joystick.png',
+            spriteName: 'tuto_joystick_axis.png',
             atlasName: 'tuto',
-            position: { x: -9.6, y: -0.5 },
+            position: { x: -9.85, y: 0 },
             scale: 4.727,
             zIndex: 4,
         },
         {
             id: 'set-sdpcyz',
-            spriteName: 'tuto_saut.png',
+            spriteName: 'tuto_saut_axis.png',
             atlasName: 'tuto',
             position: { x: -4.6, y: -0.5 },
             scale: 4.727,
@@ -136,7 +136,7 @@ const level: LevelDesc = {
         },
         {
             id: 'set-qr5ogb',
-            spriteName: 'tuto_couleur.png',
+            spriteName: 'tuto_couleur_axis.png',
             atlasName: 'tuto',
             position: { x: 0.65, y: 0.25 },
             scale: 4.727,

@@ -45,6 +45,7 @@ export default class Game {
     start() {
 
         AudioManager.instance?.fadeSoundToSound('intro', 'music', 1000);
+        console.log(`Je suis sur ${this.isAxisMachine() ? 'Axis' : 'Web'}`);
         this.isPlaying = true;
     }
 
@@ -62,6 +63,10 @@ export default class Game {
 
     reset() {
         this.init();
+    }
+
+    isAxisMachine(): boolean {
+        return Axis.ipcRenderer !== null;
     }
 
     setupAxisListeners() {

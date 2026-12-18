@@ -34,7 +34,7 @@ export default class Sprite {
     transitionTexture: THREE.Texture | null = null;
 
     id: string;
-    spriteName: string;
+    declare spriteName: string;
     atlasName: string;
     color: K7Color;
     scale: number;
@@ -65,7 +65,16 @@ export default class Sprite {
     constructor(options: SpriteOptions) {
         this.id = options.id;
         this.atlasName = options.atlasName;
-        this.spriteName = options.spriteName;
+
+        if (this.atlasName === 'tuto') {
+            // retire le suffixe "_axis"
+            if (!Game.instance?.isAxisMachine()) {
+                this.spriteName = options.spriteName.replace('_axis', '_desktop');
+            }
+        } else {
+            this.spriteName = options.spriteName;
+        }
+
         this.color = options.color ?? 'all';
         this.scale = options.scale ?? DEFAULT_SCALE;
         this.zIndex = options.zIndex ?? 0;

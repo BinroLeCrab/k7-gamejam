@@ -120,7 +120,7 @@ const level: LevelDesc = {
         },
         {
             id: 'set-3r4als',
-            spriteName: 'tuto_sauvegarde.png',
+            spriteName: 'tuto_sauvegarde_axis.png',
             atlasName: 'tuto',
             position: { x: 0, y: 1.25 },
             scale: 4.727,
